@@ -119,6 +119,12 @@ class Stop(StrictModel):
     time_window: TimeWindow | None = Field(None, description="Delivery time window for this stop.")
 
 
+AVERAGE_SPEED_DESCRIPTION = (
+    "Fixed driving speed in km/h. Omit it: driving times then follow the type of each road. Set it only "
+    "when the user asks for a fixed speed."
+)
+
+
 class Schedule(StrictModel):
     """Date, departure time and time zone for the plan."""
 
@@ -138,6 +144,7 @@ class Schedule(StrictModel):
     service_time_minutes: float | None = Field(
         None, ge=0, le=240, description="Minutes spent at each stop (unloading, hand-off)."
     )
+    average_speed_kph: float | None = Field(None, ge=5, le=130, description=AVERAGE_SPEED_DESCRIPTION)
     max_route_minutes: float | None = Field(
         None,
         ge=30,
@@ -496,6 +503,7 @@ class OptimizeRoutesInput(StrictModel):
         "UTC", max_length=64, description="IANA time zone for date and times, e.g. America/New_York."
     )
     service_time_minutes: float | None = Field(None, ge=0, le=240, description="Minutes spent at each stop.")
+    average_speed_kph: float | None = Field(None, ge=5, le=130, description=AVERAGE_SPEED_DESCRIPTION)
     max_route_minutes: float | None = Field(
         None, ge=30, le=24 * 60, description=MAX_ROUTE_MINUTES_DESCRIPTION
     )
@@ -577,6 +585,7 @@ class OptimizeRoutesInput(StrictModel):
                     self.date,
                     self.route_start_time,
                     self.service_time_minutes,
+                    self.average_speed_kph,
                     self.max_route_minutes,
                 )
             )

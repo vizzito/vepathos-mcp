@@ -36,6 +36,12 @@ def test_core_request_shape_matches_contract() -> None:
     assert "stop_id" not in json.dumps(body)
 
 
+def test_a_fixed_speed_travels_only_when_asked_for() -> None:
+    args = sample_arguments(stops=1)
+    args["schedule"]["average_speed_kph"] = 28
+    assert to_core_request(parse_optimize_input(args), "2026-09-14")["schedule"]["average_speed_kph"] == 28
+
+
 def test_schedule_date_defaults_to_today_in_time_zone() -> None:
     args = sample_arguments(stops=1)
     args["schedule"] = {"time_zone": "Pacific/Auckland"}

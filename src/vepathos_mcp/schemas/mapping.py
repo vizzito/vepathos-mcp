@@ -70,6 +70,7 @@ def to_core_request(inp: OptimizeInput, schedule_date: str) -> dict[str, Any]:
                 "route_start_time": schedule.route_start_time if schedule else None,
                 "time_zone": schedule.time_zone if schedule else "UTC",
                 "service_time_minutes": schedule.service_time_minutes if schedule else None,
+                "average_speed_kph": schedule.average_speed_kph if schedule else None,
                 "max_route_minutes": schedule.max_route_minutes if schedule else None,
             }
         ),

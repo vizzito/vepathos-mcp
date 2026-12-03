@@ -89,6 +89,7 @@ Plan delivery routes (vehicle routing problem, VRP): assign stops to vehicles an
 | `route_start_time` | string | no | Time routes leave the depot, local HH:MM. Needed for arrival times and time windows. |
 | `time_zone` | string | no | IANA time zone for date and times, e.g. America/New_York. |
 | `service_time_minutes` | number | no | Minutes spent at each stop. |
+| `average_speed_kph` | number | no | Fixed driving speed in km/h. Omit it: driving times then follow the type of each road. Set it only when the user asks for a fixed speed. |
 | `max_route_minutes` | number | no | Target journey length per route in minutes (travel + service). A balancing target, not a hard limit: the engine evens routes out towards it and some may run longer. Tell the user it is a target, check the durations in the result, and when routes exceed it offer more vehicles or fewer stops per vehicle. |
 | `use_weight` | boolean | no | Optimize by weight. Omit to follow the vehicles' max_weight_kg; false keeps weights for reference. |
 | `use_volume` | boolean | no | Optimize by volume. Omit to follow the vehicles' max_volume_m3; false keeps volumes for reference. |

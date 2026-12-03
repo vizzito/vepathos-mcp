@@ -325,6 +325,7 @@ Assigns stops to vehicles and sequences each route from one depot (vehicle routi
 | `route_start_time` | `HH:MM` | conditional | Required when any stop has a time window; needed for arrival times. |
 | `time_zone` | IANA name | no (`UTC`) | e.g. `America/New_York`. |
 | `service_time_minutes` | number 0–240 | no | Minutes spent at each stop. |
+| `average_speed_kph` | number 5–130 | no | Fixed driving speed. Omitted: driving times follow the type of each road. |
 | `max_route_minutes` | number 30–1440 | no | Soft journey target; turns on `rebalance_by_time` for this job only. |
 | `exclude_stop_ids` | array | no | With `plan_id` / `dataset_id` only: left out of this run, kept in the plan. |
 | `idempotency_key` | string 8–128 | no | Override the automatic deduplication key. |

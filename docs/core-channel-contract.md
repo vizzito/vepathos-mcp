@@ -378,7 +378,7 @@ Create an asynchronous optimization job.
 | Weight capacity | If any vehicle sets `max_weight_kg`, weight capacity is enforced: every vehicle must set `max_weight_kg` and every stop `weight_kg`. |
 | Volume capacity | Same rule with `max_volume_m3` / `volume_m3`. |
 | Time windows | If any stop sets `time_window`, windows are enforced and `schedule.route_start_time` is required. |
-| `schedule` | Optional. `date` defaults to today in `time_zone` (default `UTC`). `service_time_minutes` 0–240. |
+| `schedule` | Optional. `date` defaults to today in `time_zone` (default `UTC`). `service_time_minutes` 0–240. `average_speed_kph` 5–130 times every leg at that speed; omitted, by road type. |
 | `objective` | Optional, `minimize_distance` (default). `minimize_duration` only if enabled by the capability matrix and the plan. |
 | Coordinates | Stops farther from the depot than the engine's preprocessing radius are rejected with `INVALID_COORDINATES` (never silently dropped). |
 

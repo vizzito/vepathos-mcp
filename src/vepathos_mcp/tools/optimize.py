@@ -269,6 +269,7 @@ def inline_input(inp: OptimizeRoutesInput, lat: float, lng: float, depot_name: s
             "route_start_time": inp.route_start_time,
             "time_zone": inp.time_zone,
             "service_time_minutes": inp.service_time_minutes,
+            "average_speed_kph": inp.average_speed_kph,
             "max_route_minutes": inp.max_route_minutes,
         }
     try:

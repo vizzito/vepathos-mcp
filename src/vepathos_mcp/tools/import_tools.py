@@ -242,6 +242,7 @@ class OptimizePlanInput(StrictModel):
     route_start_time: str | None = Field(None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     time_zone: str = Field("UTC", max_length=64)
     service_time_minutes: float | None = Field(None, ge=0, le=240)
+    average_speed_kph: float | None = Field(None, ge=5, le=130)
     max_route_minutes: float | None = Field(
         None,
         ge=30,
@@ -864,6 +865,7 @@ def stored_input(inp: Any, lat: float, lng: float, depot_name: str | None) -> Op
                     "route_start_time": inp.route_start_time,
                     "time_zone": inp.time_zone,
                     "service_time_minutes": inp.service_time_minutes,
+                    "average_speed_kph": inp.average_speed_kph,
                     "max_route_minutes": inp.max_route_minutes,
                     "date": inp.date,
                     "confirmed": inp.confirmed,
@@ -919,6 +921,7 @@ async def run_stored(
                 "route_start_time": inp.route_start_time,
                 "time_zone": inp.time_zone,
                 "service_time_minutes": inp.service_time_minutes,
+                "average_speed_kph": inp.average_speed_kph,
                 "max_route_minutes": inp.max_route_minutes,
             }.items()
             if v is not None

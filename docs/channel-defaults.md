@@ -23,7 +23,8 @@ Target: the engine computes derived values itself, and both builders stop sendin
 |---|---|---|---|---|
 | `start_time_minutes_route` | lot `schedule.start_at` **converted to UTC** > omitted | run `routeStartTime` > shop `runDefaults.routeStartTime` (08:00), **local** > 720 | `options.route_start_time` > 720 | `schedule.route_start_time` > 720 |
 | `service_time_min` | lot `routing.service_time_min` > omitted | shop `runDefaults.serviceTimeMin` (3) > 2.2 | `options.service_time_min` > 2.2 | `schedule.service_time_minutes` > 2.2 |
-| `early` / `late_tolerance_min`, `avg_speed_kph` | lot config > omitted | fixed 5 / 10 / 40 | fixed | fixed |
+| `early` / `late_tolerance_min` | lot config > omitted | fixed 5 / 10 | fixed | fixed |
+| `use_graph_travel_time` (times by road type) / `avg_speed_kph` | lot config; on by default | on, 40 as fallback | on; `options.avg_speed_kph` = that fixed speed | on; `schedule.average_speed_kph` = that fixed speed |
 | `optimize_time_windows` | lot `schedule.respect_delivery_windows` | plan capability + windows + shop flag | `options` + plan capability | `use_time_windows` (Core `constraints.time_windows`); omitted: on when a stop has a window |
 | `rebalance_by_size` | lot `rebalance` branch (a `rebalance` object without it turns size **off**) | plan capability (shop `bySize` is dropped) | plan capability | plan capability |
 | `rebalance_by_volume` / `by_weight`, load ratios | lot `rebalance.*` > model 0.4–0.95 / 0.01–0.95 | shop flags, `runDefaults.loadWeight/loadVolume` (0–0.95) | `options.*` > 0–1 | `use_volume` / `use_weight` (Core `constraints`); omitted: on when a vehicle declares that capacity. Ratios 0–1. Until 2026-09-17 always off, so capacities never bound |
