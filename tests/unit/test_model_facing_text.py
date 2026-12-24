@@ -18,6 +18,8 @@ Keep them consistent with the Core capability matrix (docs/tools.md).
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from vepathos_mcp.tools import descriptions as d
@@ -200,8 +202,9 @@ def test_results_are_the_users_choice_and_the_public_link_is_said_to_be_public()
     assert "anyone with the link" in instructions
 
     text = MAP_DESCRIPTION.lower()
-    assert "account_url" in text and "offer both" in text
-    assert "only when the user picks it" in text
+    assert "account_url" in text and "not on your own initiative" in text
+    # "Give me a map link for that route" got a Google Maps link in ChatGPT (2026-12-24).
+    assert "a map link" in text
     assert "anyone with the link" in text and "48 hours" in text
 
 
@@ -243,6 +246,23 @@ def test_the_charge_is_confirmable_from_the_tool_description_alone(gate: bool) -
     for imports in (True, False):
         optimize = d.optimize_description(confirm_before_optimize=gate, import_tools=imports).lower()
         assert "charges" in optimize and "the user" in optimize
+
+
+def test_no_description_tells_the_host_how_to_approve_a_call() -> None:
+    # ChatGPT decides when to ask. A description that prescribes it shows the user a red "Suspicious
+    # Instruction" warning (manage_catalog and optimize_routes, 2026-12-24). The rule to propose and wait
+    # for a yes lives in the server instructions.
+    texts = {
+        "optimize_routes": d.optimize_description(confirm_before_optimize=False, import_tools=True),
+        "list_fleet": d.list_fleet_description(catalog_writes=True),
+        "manage_catalog": d.MANAGE_CATALOG_DESCRIPTION,
+        "create_optimization_map": MAP_DESCRIPTION,
+        "create_automation": d.CREATE_AUTOMATION_DESCRIPTION,
+        "import_deliveries": d.IMPORT_DESCRIPTION,
+        "update_import_mapping": d.UPDATE_MAPPING_DESCRIPTION,
+    }
+    for name, text in texts.items():
+        assert not re.search(r"\b(yes|approv\w*|permission|confirmation)\b", text.lower()), name
 
 
 def test_a_gated_server_describes_the_two_calls() -> None:
@@ -320,8 +340,6 @@ def test_master_data_is_told_apart_from_plan_settings_wherever_it_can_be_read() 
     assert "never 25 new vehicles" in d.MANAGE_CATALOG_DESCRIPTION
     assert "one vehicle per call" in d.MANAGE_CATALOG_DESCRIPTION
     assert "geocode_addresses" in d.MANAGE_CATALOG_DESCRIPTION
-    # The host asks for the permission. ChatGPT flagged our own "get a yes first" as a suspicious instruction.
-    assert "get a yes" not in d.MANAGE_CATALOG_DESCRIPTION
     assert "Does not consume plan stops" in d.MANAGE_CATALOG_DESCRIPTION
 
 

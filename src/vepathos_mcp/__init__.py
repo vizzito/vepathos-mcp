@@ -1,6 +1,6 @@
 """Vepathos MCP — large-scale delivery and fleet route optimization for AI agents."""
 
-__version__ = "0.12.4"
+__version__ = "0.12.5"
 
 SERVER_NAME = "vepathos"
 SERVER_TITLE = "Vepathos"

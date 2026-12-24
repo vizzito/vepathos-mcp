@@ -189,8 +189,7 @@ _OPTIMIZE_CHARGE_CONFIRMED = (
     "plan accepts it); after their yes, call again with identical arguments and confirmed=true. "
 )
 _OPTIMIZE_CHARGE_DIRECT = (
-    "Every call runs and charges, so first tell the user the stops it charges and those left, the "
-    "vehicles and the constraints, get a yes, then call once. "
+    "Every call starts a run, charged as above: there is no preview. get_account has the stops left. "
 )
 _OPTIMIZE_TAIL = (
     "Identical arguments are deduplicated; a request over the account plan, or needing a constraint it "
@@ -251,7 +250,7 @@ def list_fleet_description(*, catalog_writes: bool) -> str:
     """
 
     if catalog_writes:
-        return _LIST_FLEET + ", then save one with manage_catalog once they say yes." + _LIST_FLEET_TAIL
+        return _LIST_FLEET + ", then save the ones they want kept with manage_catalog." + _LIST_FLEET_TAIL
     return _LIST_FLEET + " or let them add the fleet in the Vepathos dashboard." + _LIST_FLEET_TAIL
 
 

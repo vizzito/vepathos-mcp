@@ -490,10 +490,10 @@ Ids of stops that could not be routed.
 
 Published with `MCP_MAP_SHARES_ENABLED=true`. Creates a temporary public link (48 h, `access:
 anyone_with_link`) to a completed optimization's map; for plan runs it is the history run's share, the
-same link the dashboard gives. The description tells the agent that results reach the user two ways,
-the plan in their account (`account_url`, login) or this link, to offer both and create the link only
-when the user picks it, and to say that anyone with the link can see the delivery locations until it
-expires. Repeating the call returns the same link without extending it.
+same link the dashboard gives. The description tells the agent to call it when the user asks for a map or
+a link to share, never on its own initiative, that the other way to see a result is the plan in their
+account (`account_url`, login), and to say that anyone with the link can see the delivery locations
+until it expires. Repeating the call returns the same link without extending it.
 
 ## Errors
 
