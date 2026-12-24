@@ -242,6 +242,8 @@ def _import_tools(deps: ToolDeps) -> list[Tool]:
             description=descriptions.IMPORT_DESCRIPTION,
             schema_model=ImportDeliveriesInput,
             read_only=False,
+            # With plan_id it replaces the stops that plan had.
+            destructive=True,
             # It downloads whatever public URL the caller names: the one tool that reaches outside Vepathos.
             open_world=True,
             # Each call starts a new import (and a new plan): a client must not retry it on its own.
@@ -262,6 +264,8 @@ def _import_tools(deps: ToolDeps) -> list[Tool]:
             description=descriptions.UPDATE_MAPPING_DESCRIPTION,
             schema_model=UpdateMappingInput,
             read_only=False,
+            # The corrected rows replace the stops of the plan the import loaded into.
+            destructive=True,
         ),
         _tool(
             make_list_datasets_tool(deps),

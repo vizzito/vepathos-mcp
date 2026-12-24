@@ -52,10 +52,11 @@ with `MCP_CONFIRM_BEFORE_OPTIMIZE`, `MCP_IMPORT_TOOLS_ENABLED` and `MCP_MAP_SHAR
 names tools the server publishes. `MCP_CATALOG_WRITE_TOOLS_ENABLED` adds the master-data line.
 
 Annotations per tool are in [tools-reference.md](tools-reference.md). Two choices worth explaining:
-`optimize_routes` and `manage_catalog` say
-`destructiveHint: true` — a run in a full plan library replaces the oldest plan (`plan_replaced`), and
-an update overwrites what the account had saved — so a host that asks before destructive calls asks
-for these.
+`optimize_routes`, `manage_catalog`, `import_deliveries` and `update_import_mapping` say
+`destructiveHint: true` — a run in a full plan library replaces the oldest plan (`plan_replaced`), an
+update overwrites what the account had saved, and an import with `plan_id`, or a
+corrected mapping, replaces that plan's stops —
+so a host that asks before destructive calls asks for these.
 
 The two import tools are the only ones that say `idempotentHint: false`: every call starts a new import
 (and a new plan), so a client must not retry them on its own. `optimize_routes` is idempotent because identical arguments (including the resolved delivery
@@ -510,7 +511,7 @@ Errors are tool results with `isError: true` and a structured `error` object:
       "requested": { "stops": 2800 },
       "current_limit": { "stops_per_request": 150 },
       "eligible_plans": [ { "id": "growth", "name": "Growth" } ],
-      "upgrade_url": "https://api.vepathos.com/dashboard/billing?upgrade=growth&reason=STOP_LIMIT_EXCEEDED&source=mcp"
+      "plans_url": "https://vepathos.com/pricing"
     }
   }
 }
@@ -521,7 +522,7 @@ Errors are tool results with `isError: true` and a structured `error` object:
 | `INVALID_INPUT` | A field is missing, malformed or unknown (`details.issues`). | no |
 | `NO_STOPS` / `NO_VEHICLES` | Empty stop or vehicle list. | no |
 | `INVALID_COORDINATES` | Coordinates out of range or too far from the depot. | no |
-| `PLAN_UPGRADE_REQUIRED` | The plan cannot run this request (stops per request, feature, fleet size, stops per route). Eligible plans come from Vepathos, plus `upgrade_url` when paid self-serve is on, or `contact_url` while only Free is offered. | no |
+| `PLAN_UPGRADE_REQUIRED` | The plan cannot run this request (stops per request, feature, fleet size, stops per route). Eligible plans come from Vepathos, plus `plans_url` (a page describing the plans, never a purchase link) when paid self-serve is on, or `contact_url` while only Free is offered. | no |
 | `QUOTA_EXCEEDED` | Not enough stops left in the current billing period. | no |
 | `CONCURRENT_OPTIMIZATION_LIMIT` | Too many optimizations running; wait for `active_optimization_ids`. | yes |
 | `IDEMPOTENCY_CONFLICT` | `idempotency_key` reused with different arguments. | no |

@@ -149,7 +149,8 @@ async def test_plan_upgrade_required_is_structured(
         error["message"]
         == "Your current Vepathos plan allows up to 150 stops per optimization. This request contains 400 stops."
     )
-    assert error["details"]["upgrade_url"].endswith("source=mcp")
+    assert error["details"]["plans_url"] == "https://vepathos.com/pricing"
+    assert "upgrade_url" not in error["details"]
     assert error["retryable"] is False
 
 
@@ -783,9 +784,9 @@ async def test_depots_are_read_on_every_server_but_written_only_behind_the_flag(
 
 
 async def test_tools_that_overwrite_something_saved_say_so(mcp_client: Callable[..., Any]) -> None:
-    async with await mcp_client(**CATALOG_WRITES) as client:
+    async with await mcp_client(MCP_IMPORT_TOOLS_ENABLED="true", **CATALOG_WRITES) as client:
         tools = {t.name: t for t in (await client.list_tools()).tools}
-    for name in ("optimize_routes", "manage_catalog"):
+    for name in ("optimize_routes", "manage_catalog", "import_deliveries", "update_import_mapping"):
         annotations = tools[name].annotations
         assert annotations is not None
         assert annotations.destructive_hint is True and annotations.read_only_hint is False, name

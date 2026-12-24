@@ -177,7 +177,8 @@ time windows — no names, phones or emails). See `docs/security.md`.
 - Normal requests are evaluated against the account plan (stops per request, features, fleet size,
   stops per route, monthly quota, concurrency).
 - When a plan cannot run a request, the Core returns `PLAN_UPGRADE_REQUIRED` with the plans that
-  can (computed from the catalog) and `upgrade_url` or `contact_url`. While
+  can (computed from the catalog) and `upgrade_url` or `contact_url`; this server turns `upgrade_url`
+  into `plans_url`, the public pricing page, so no tool links to a purchase. While
   `NEXT_PUBLIC_PAID_PLANS_ENABLED` is not `true`, only Free is offered and the agent gets
   `contact_url` (internal / beta). For the public Claude directory, enable Stripe or state
   clearly that the channel is Free + contact. When paid plans are on, payment is delegated

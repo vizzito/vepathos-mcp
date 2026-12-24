@@ -41,6 +41,11 @@ WRONG_ACCOUNT_HINT = (
     "expects, call get_account to check which account the connector is on."
 )
 
+# Where a plan or quota error sends the user: a page that describes the plans. Core's `upgrade_url`
+# opens billing with a plan chosen, and assistant directories (ChatGPT's guideline 5.1) reject a tool
+# that links to a purchase, so it never leaves this server.
+PLANS_URL = "https://vepathos.com/pricing"
+
 FEATURE_LABELS: dict[str, str] = {
     "weight_capacity": "weight capacity constraints",
     "volume_capacity": "volume capacity constraints",
@@ -81,7 +86,6 @@ def _plan_upgrade(message: str, details: dict[str, Any]) -> DomainError:
     requested = _as_dict(details.get("requested"))
     current = _as_dict(details.get("current_limit"))
     trial = _as_dict(details.get("full_trial"))
-    upgrade_url = details.get("upgrade_url")
     contact_url = details.get("contact_url")
 
     if reason == "STOP_LIMIT_EXCEEDED":
@@ -128,14 +132,10 @@ def _plan_upgrade(message: str, details: dict[str, Any]) -> DomainError:
     for key in ("requested", "current_limit", "required_capability", "eligible_plans"):
         if details.get(key) is not None:
             kept[key] = details[key]
-    if isinstance(upgrade_url, str) and upgrade_url.startswith("https://"):
-        kept["upgrade_url"] = upgrade_url
-    elif isinstance(contact_url, str) and contact_url.startswith("https://"):
-        kept["contact_url"] = contact_url
-    elif isinstance(upgrade_url, str) and upgrade_url.startswith("http://"):
+    if details.get("upgrade_url"):
+        kept["plans_url"] = PLANS_URL
+    elif isinstance(contact_url, str) and contact_url.startswith(("https://", "http://")):
         # Local development deployments use plain http; production Core always sends https.
-        kept["upgrade_url"] = upgrade_url
-    elif isinstance(contact_url, str) and contact_url.startswith("http://"):
         kept["contact_url"] = contact_url
     if trial_max is not None:
         kept["full_trial"] = {"available": True, "max_stops": trial_max}
@@ -167,9 +167,11 @@ def _quota(message: str, details: dict[str, Any]) -> DomainError:
         )
     kept: dict[str, Any] = {
         k: details[k]
-        for k in ("stops_remaining", "requested", "period_ends_at", "upgrade_url", "free_retry")
+        for k in ("stops_remaining", "requested", "period_ends_at", "free_retry")
         if k in details
     }
+    if details.get("upgrade_url"):
+        kept["plans_url"] = PLANS_URL
     return DomainError(ErrorCode.QUOTA_EXCEEDED, _clip(message), suggestion=suggestion, details=kept)
 
 

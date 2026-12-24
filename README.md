@@ -37,7 +37,7 @@ invent coordinates.
 
 ## Status
 
-Production runs **0.12.0** at `https://mcp.vepathos.com/mcp` and publishes all **15 tools**: the
+Production runs **0.12.1** at `https://mcp.vepathos.com/mcp` and publishes all **15 tools**: the
 import tools, the shareable map and `manage_catalog` are switched on there, so the "Available"
 column above describes what the code gates, not what this deployment withholds.
 
@@ -73,7 +73,7 @@ Add Vepathos → Connect → Sign in / Sign up → Authorize
 2. Connect. The client signs in (or creates a Free / Duck account) at `api.vepathos.com`.
 3. Authorize the client to optimize routes with that account.
 4. Call `optimize_routes`. If the plan cannot run the request, the tool returns
-   `PLAN_UPGRADE_REQUIRED` with `upgrade_url` (when paid plans are on) or `contact_url`
+   `PLAN_UPGRADE_REQUIRED` with `plans_url` (when paid plans are on) or `contact_url`
    (Free-only, until Stripe is configured). Payment, when enabled, is handled entirely by
    Stripe. Retry without reconnecting after the account can run the job.
 

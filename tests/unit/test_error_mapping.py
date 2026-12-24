@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from vepathos_mcp.errors.codes import ErrorCode
-from vepathos_mcp.errors.mapping import from_core_error
+from vepathos_mcp.errors.mapping import PLANS_URL, from_core_error
 
 
 def envelope(code: str, message: str = "", **details: object) -> dict[str, object]:
@@ -29,7 +29,7 @@ def test_plan_upgrade_stop_limit_message_uses_core_numbers() -> None:
     assert err.suggestion.startswith("Reduce the number of stops or upgrade the Vepathos plan.")
     # Plan limits belong to an account, so the agent must be able to question the connection itself.
     assert "get_account" in err.suggestion
-    assert err.details["upgrade_url"].startswith("https://")
+    assert err.details["plans_url"] == PLANS_URL
     assert err.details["eligible_plans"] == [{"id": "growth", "name": "Growth"}]
     assert err.retryable is False
 
@@ -49,9 +49,20 @@ def test_plan_upgrade_feature_and_trial_hint() -> None:
     assert err.details["full_trial"] == {"available": True, "max_stops": 2000}
 
 
-def test_upgrade_url_must_be_http_url() -> None:
-    err = from_core_error(403, envelope("PLAN_UPGRADE_REQUIRED", upgrade_url="javascript:alert(1)"))
-    assert "upgrade_url" not in err.details
+def test_no_plan_or_quota_error_links_to_billing() -> None:
+    """Assistant directories reject a tool that links to a purchase; a page describing plans is fine."""
+    billing = "https://api.vepathos.com/dashboard/billing?upgrade=growth&source=mcp"
+    for status, code in ((403, "PLAN_UPGRADE_REQUIRED"), (429, "QUOTA_EXCEEDED")):
+        err = from_core_error(status, envelope(code, upgrade_url=billing))
+        assert "/billing" not in str(err.to_payload()), code
+        assert err.details["plans_url"] == PLANS_URL
+
+
+def test_contact_url_must_be_http_url() -> None:
+    err = from_core_error(403, envelope("PLAN_UPGRADE_REQUIRED", contact_url="javascript:alert(1)"))
+    assert "contact_url" not in err.details
+    contact = from_core_error(403, envelope("PLAN_UPGRADE_REQUIRED", contact_url="https://a.test/contact"))
+    assert contact.details == {"contact_url": "https://a.test/contact"}
 
 
 def test_quota_and_concurrency() -> None:
@@ -211,7 +222,7 @@ def test_a_catalog_cap_says_the_plan_can_still_run_without_saving() -> None:
     )
     assert err.code is ErrorCode.PLAN_UPGRADE_REQUIRED
     assert err.suggestion is not None and "without saving it" in err.suggestion
-    assert err.details["reason"] == "CATALOG_VEHICLE_LIMIT" and err.details["upgrade_url"]
+    assert err.details["reason"] == "CATALOG_VEHICLE_LIMIT" and err.details["plans_url"]
     depot = from_core_error(403, envelope("PLAN_UPGRADE_REQUIRED", "cap", reason="CATALOG_DEPOT_LIMIT"))
     assert depot.suggestion is not None and "saved-depot" in depot.suggestion
 
