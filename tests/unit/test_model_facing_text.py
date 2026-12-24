@@ -263,6 +263,8 @@ def test_no_description_tells_the_host_how_to_approve_a_call() -> None:
     }
     for name, text in texts.items():
         assert not re.search(r"\b(yes|approv\w*|permission|confirmation)\b", text.lower()), name
+        # The same warning also named "how to describe charging and retries".
+        assert "never call" not in text.lower(), name
 
 
 def test_a_gated_server_describes_the_two_calls() -> None:

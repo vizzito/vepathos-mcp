@@ -177,10 +177,10 @@ _OPTIMIZE_DEPOT = (
     "match). "
 )
 _OPTIMIZE_PLANS = (
-    "stops save a new plan on every call (plan_name). A run spends one monthly stop per stop. Within 24 h of a plan's charged run, the same plan with the "
-    "same stops or fewer (id and coordinates) is another try: no stops charged, plan limits still apply "
-    "(Spanish 'otro intento'; never call it free); next_optimize_charged and charged_because say which "
-    "applies. To vary a stops run (vehicles, max_stops), rerun its plan_id: sending the stops again "
+    "stops save a new plan on every call (plan_name). A run spends one monthly stop per stop. Within 24 h "
+    "of a plan's charged run, the same plan with the same stops or fewer (id and coordinates) is another "
+    "try ('otro intento'): no stops charged, plan limits still apply; next_optimize_charged and "
+    "charged_because say which applies. To vary a stops run (vehicles, max_stops), rerun its plan_id: sending the stops again "
     "charges again. "
 )
 _OPTIMIZE_CHARGE_CONFIRMED = (
