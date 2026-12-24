@@ -77,7 +77,7 @@ Las reglas dicen que ya no son obligatorias, pero la página de errores todavía
 | `geocode_addresses` | false | false | false | Starts an address lookup job that uses the account's import allowance. Changes no saved plan. |
 | `manage_catalog` | false | true | false | Creates or updates a vehicle, depot or fleet in the connected account. Destructive because an update overwrites earlier values. |
 | `create_automation` | false | false | false | Creates an automation, disabled until the user turns it on. |
-| `create_optimization_map` | false | false | false | Creates a map link for a finished route, on request. The link expires after 48 hours. |
+| `create_optimization_map` | false | false | true | Creates a public map link for a finished route, on request. Open world because anyone with the link can view it. The link expires after 48 hours. |
 
 ## Orden en el portal
 

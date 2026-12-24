@@ -226,6 +226,8 @@ def build_tools(deps: ToolDeps) -> list[Tool]:
                 description=DESCRIPTION,
                 schema_model=CreateMapInput,
                 read_only=False,
+                # The link is public: anyone who has it sees the delivery locations.
+                open_world=True,
             )
         )
     return tools
@@ -244,7 +246,7 @@ def _import_tools(deps: ToolDeps) -> list[Tool]:
             read_only=False,
             # With plan_id it replaces the stops that plan had.
             destructive=True,
-            # It downloads whatever public URL the caller names: the one tool that reaches outside Vepathos.
+            # It downloads whatever public URL the caller names: the one tool that fetches from outside.
             open_world=True,
             # Each call starts a new import (and a new plan): a client must not retry it on its own.
             idempotent=False,

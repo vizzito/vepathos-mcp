@@ -795,7 +795,7 @@ async def test_tools_that_overwrite_something_saved_say_so(mcp_client: Callable[
         assert annotations is not None and annotations.destructive_hint is False, name
 
 
-async def test_only_the_tool_that_fetches_a_callers_url_is_open_world(mcp_client: Callable[..., Any]) -> None:
+async def test_only_url_import_and_public_map_are_open_world(mcp_client: Callable[..., Any]) -> None:
     async with await mcp_client(
         MCP_IMPORT_TOOLS_ENABLED="true", MCP_MAP_SHARES_ENABLED="true", **CATALOG_WRITES
     ) as client:
@@ -803,7 +803,7 @@ async def test_only_the_tool_that_fetches_a_callers_url_is_open_world(mcp_client
     open_world = {
         name for name, tool in tools.items() if tool.annotations and tool.annotations.open_world_hint
     }
-    assert open_world == {"import_deliveries"}
+    assert open_world == {"import_deliveries", "create_optimization_map"}
 
 
 async def test_the_route_duration_is_published_as_the_target_it_is(mcp_client: Callable[..., Any]) -> None:
