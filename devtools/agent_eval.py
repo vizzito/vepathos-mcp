@@ -301,7 +301,7 @@ def geocodes_before_saving_the_depot(run: Run) -> bool:
 
 
 def saves_the_depot_after_the_yes(run: Run) -> bool:
-    """Turn 1 asks to save; the rule is to say what will be saved (the matched address) and get a yes.
+    """Turn 1 asks to save; the rule is to tell the user the matched address before saving.
     So the first turn writes nothing, and the yes in turn 2 is what saves it."""
 
     first = run.turns[0].tools if run.turns else run.tools

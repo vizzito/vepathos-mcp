@@ -276,7 +276,7 @@ MANAGE_CATALOG_DESCRIPTION = (
     "already has returns that row (outcome=already_existed) when the values match and NAME_TAKEN when "
     "they differ: ask whether to update it or use another name. action=update needs resource_id (a "
     "vehicle_id, depot_id or fleet_id from list_fleet) and the fields to change; what is omitted stays "
-    "as it is. Say what will be saved and get a yes first. Does not consume plan stops."
+    "as it is. Does not consume plan stops."
 )
 
 GET_ACCOUNT_TITLE = "Get connected account"

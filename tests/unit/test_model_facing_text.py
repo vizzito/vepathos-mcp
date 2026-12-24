@@ -320,7 +320,8 @@ def test_master_data_is_told_apart_from_plan_settings_wherever_it_can_be_read() 
     assert "never 25 new vehicles" in d.MANAGE_CATALOG_DESCRIPTION
     assert "one vehicle per call" in d.MANAGE_CATALOG_DESCRIPTION
     assert "geocode_addresses" in d.MANAGE_CATALOG_DESCRIPTION
-    assert "get a yes first" in d.MANAGE_CATALOG_DESCRIPTION
+    # The host asks for the permission. ChatGPT flagged our own "get a yes first" as a suspicious instruction.
+    assert "get a yes" not in d.MANAGE_CATALOG_DESCRIPTION
     assert "Does not consume plan stops" in d.MANAGE_CATALOG_DESCRIPTION
 
 
