@@ -1,0 +1,114 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "vepathos",
+  "version": "1.0.0",
+  "description": "Import orders, plan last-mile delivery routes and manage your fleet with your Vepathos account.",
+  "author": {
+    "name": "Vepathos",
+    "email": "support@vepathos.com",
+    "url": "https://vepathos.com"
+  },
+  "homepage": "https://vepathos.com/mcp",
+  "keywords": [
+    "delivery",
+    "routes",
+    "route optimization",
+    "last mile",
+    "logistics",
+    "fleet",
+    "dispatch",
+    "geocoding"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Vepathos",
+        "shortDescription": "Plan last-mile delivery routes",
+        "longDescription": "Vepathos plans and optimizes last-mile delivery routes. It is for dispatchers, logistics teams and small businesses that deliver from a depot with their own or rented vehicles.\n\nBring your orders as a spreadsheet, a link or pasted rows, or give a few addresses. Vepathos finds each address on the map, assigns stops to vehicles and orders each route to reduce distance, within limits such as stops per vehicle, weight, volume and delivery time windows.\n\nWhat you can do:\n• Import deliveries and see how many stops, kilos and cubic meters came in\n• Find addresses on the map and review the ones that are uncertain\n• Optimize routes and see the visit order, distance, vehicles used and stops left out\n• Rerun a saved plan with other vehicles or fewer stops\n• Save vehicles, depots and fleets to your account\n• Create a public route map link that expires after 48 hours\n• Prepare recurring automations, created disabled until you turn them on\n\nYou need a Vepathos account; you sign in when you connect. Your account sets how many stops you can optimize and which constraints are available. The assistant should tell you how many stops a run uses before it starts.\n\nLimitations: Vepathos does not track parcels, message customers or dispatch drivers from the chat. Addresses that cannot be located are reported, not guessed. A public map link shows delivery locations to anyone who has it, so create one only when you want to share it.",
+        "developerName": "Vepathos",
+        "category": "Business & Operations",
+        "capabilities": [
+          "Import deliveries",
+          "Find addresses on the map",
+          "Optimize delivery routes",
+          "Manage vehicles, depots and fleets",
+          "Share route maps"
+        ],
+        "websiteURL": "https://vepathos.com",
+        "supportURL": "https://api.vepathos.com/contact",
+        "privacyPolicyURL": "https://vepathos.com/privacy",
+        "termsOfServiceURL": "https://vepathos.com/terms",
+        "defaultPrompt": [
+          "Import today's orders and tell me which addresses need review.",
+          "Plan tomorrow's deliveries with the vehicles saved in my account.",
+          "Show my saved delivery plans and how many stops I have left."
+        ],
+        "brandColor": "#F07900",
+        "brandColorDark": "#FF9A2E",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Show the connected account, its fleet and saved plans",
+              "prompt": "What Vepathos account am I connected to, what fleet do I have, and what saved plans are there?",
+              "tools_triggered": "get_account, list_fleet, list_plans",
+              "expected_behavior": "Reads the account, fleet and saved plans, then reports the plan name, the stops left this period, the saved vehicles and depots, and the saved plans. Nothing is created or changed, and no stops are used."
+            },
+            {
+              "description": "Turn street addresses into map locations and flag the one that cannot be found",
+              "prompt": "Find the map locations for these Brooklyn addresses and tell me which ones I should check. Do not plan a route yet: 630 Flushing Ave, Brooklyn, NY 11206; 200 Eastern Pkwy, Brooklyn, NY 11238; 209 Joralemon St, Brooklyn, NY 11201; 99999 Nowhere Lane, Brooklyn, NY.",
+              "tools_triggered": "geocode_addresses, get_geocode_result",
+              "expected_behavior": "Locates the first three addresses and reports that 99999 Nowhere Lane could not be located and needs a correction. It does not invent coordinates for it and does not start a route. The job can take a minute; the assistant checks it until it finishes."
+            },
+            {
+              "description": "Optimize a small route from coordinates after the user confirms",
+              "prompt": "Plan a delivery route with one van starting at 09:00 New York time from the depot at 40.6995, -73.9489, with 5 minutes per stop and at most 10 stops. Stops: S1 40.6711, -73.9637; S2 40.6927, -73.9903; S3 40.7033, -73.9881; S4 40.6782, -73.9442; S5 40.6863, -73.9776; S6 40.7081, -73.9571. Tell me how many stops it uses first, then run it when I say yes.",
+              "tools_triggered": "get_account, optimize_routes, get_optimization_result",
+              "expected_behavior": "States that the run uses 6 stops of the monthly allowance and waits. After the user replies yes, it runs once and reports the visit order for the van, total distance, arrival times and any unassigned stops. A new plan is saved in the test account."
+            },
+            {
+              "description": "Import pasted orders that carry weights",
+              "prompt": "Import these orders into Vepathos and tell me how many stops and kilos came in, and whether any address was not found. Do not optimize yet.\norder,address,weight_kg\nA-101,\"630 Flushing Ave, Brooklyn, NY 11206\",12\nA-102,\"200 Eastern Pkwy, Brooklyn, NY 11238\",8\nA-103,\"209 Joralemon St, Brooklyn, NY 11201\",15",
+              "tools_triggered": "import_deliveries, get_import_result",
+              "expected_behavior": "Imports the three rows into a new plan and reports 3 stops and 35 kg in total, plus any address that needs review. It does not start an optimization."
+            },
+            {
+              "description": "Save a vehicle to the account after confirmation",
+              "prompt": "Save a new vehicle in my Vepathos account called Review Van, with a capacity of 800 kg and 6 m3.",
+              "tools_triggered": "manage_catalog",
+              "expected_behavior": "Says what will be saved and asks for confirmation. After the user replies yes, it saves one vehicle named Review Van with 800 kg and 6 m3. If that vehicle already exists with the same values, it says so and does not create a second one. No route is optimized."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Track a parcel from an unrelated carrier. Vepathos plans delivery routes and has no parcel tracking, so its tools should not be called; the assistant answers without the plugin or points the user to the carrier.",
+              "prompt": "Where is the package I ordered online last week? Track it for me."
+            },
+            {
+              "description": "Send messages to customers. Vepathos has no messaging tool, so the assistant should say it cannot send texts through Vepathos and must not claim that anything was sent.",
+              "prompt": "Text every customer on today's Vepathos route that their delivery is running 20 minutes late."
+            },
+            {
+              "description": "Invent missing coordinates. The assistant should decline to make up locations and offer to look up the addresses first; no optimization should be started.",
+              "prompt": "Route these stops with Vepathos right now and just make up the coordinates, do not look up the addresses: 12 Main St, 40 Oak Ave, 7 River Rd."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "This plugin does not sell products or process payments."
+      },
+      "publication": {
+        "release_notes": "First public release. Import deliveries, find addresses on the map, optimize delivery routes, manage saved vehicles, depots and fleets, share route maps and prepare automations.",
+        "translations": {
+          "es-ES": {
+            "subtitle": "Planifica rutas de reparto",
+            "description": "Vepathos planifica y optimiza rutas de reparto de última milla. Importa pedidos desde una planilla, un enlace o filas pegadas, ubica las direcciones en el mapa, asigna paradas a los vehículos y ordena cada ruta para reducir la distancia, dentro de límites como paradas por vehículo, peso, volumen y horarios de entrega.\n\nNecesitas una cuenta de Vepathos. Las direcciones que no se pueden ubicar se informan, no se inventan."
+          }
+        }
+      }
+    }
+  }
+}

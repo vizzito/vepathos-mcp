@@ -1,0 +1,28 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "vepathos": {
+      "type": "streamable-http",
+      "url": "https://mcp.vepathos.com/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://api.vepathos.com/oauth/authorize",
+            "tokenUrl": "https://api.vepathos.com/oauth/token",
+            "registrationUrl": "https://api.vepathos.com/oauth/register",
+            "authorizationServerBase": "https://api.vepathos.com",
+            "resource": "https://mcp.vepathos.com/mcp",
+            "baseScopes": [
+              "optimize",
+              "offline_access"
+            ],
+            "client": {
+              "mode": "dcr"
+            }
+          }
+        }
+      }
+    }
+  }
+}
