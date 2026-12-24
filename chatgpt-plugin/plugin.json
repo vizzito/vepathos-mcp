@@ -1,6 +1,6 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "vepathos",
+  "name": "app-6ab548c622208191bd403e6758adf3e4",
   "version": "1.0.0",
   "description": "Import orders, plan last-mile delivery routes and manage your fleet with your Vepathos account.",
   "author": {

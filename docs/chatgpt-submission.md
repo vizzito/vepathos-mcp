@@ -81,7 +81,7 @@ Las reglas dicen que ya no son obligatorias, pero la página de errores todavía
 
 ## Orden en el portal
 
-1. Subir el ZIP al plugin Vepathos existente y esperar los controles.
+1. Subir el ZIP al plugin Vepathos existente y esperar los controles. El portal exige que `name` sea el del plugin existente (`app-6ab548…`) y que `mcp.json` no traiga autenticación: usa la ya configurada.
 2. **MCPs** → servidor → **Connect**: verificar el dominio, iniciar sesión y revisar el escaneo.
 3. **Review details**: credenciales, instrucciones y enlace del video.
 4. **Submit for review**. La respuesta llega por mail; OpenAI no da plazos.
