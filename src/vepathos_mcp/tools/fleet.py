@@ -50,6 +50,8 @@ def _vehicle(row: CoreCatalogVehicle, taken: set[str]) -> FleetVehicle:
         vehicle_id=vehicle_id_for_optimize(row.vehicle_id, taken),
         name=row.name,
         count=row.count,
+        min_stops=row.min_stops,
+        max_stops=row.max_stops,
         max_weight_kg=row.max_weight_kg,
         max_volume_m3=row.max_volume_m3,
     )

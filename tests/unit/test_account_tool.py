@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from vepathos_mcp.clients.core_models import CoreAccount
 from vepathos_mcp.tools.account import account_label, mask_email, to_account_info
+from vepathos_mcp.tools.rendering import success_result
 
 
 def core_account(**account: object) -> CoreAccount:
@@ -74,3 +75,28 @@ def test_features_the_tools_cannot_request_are_not_advertised() -> None:
     assert info.plan is not None
     # Offering duration routing produces a promise optimize_routes cannot keep.
     assert info.plan.features == ["time_windows"]
+
+
+def test_unlimited_is_said_and_unknown_is_not() -> None:
+    account = CoreAccount.model_validate(
+        {
+            "plan": {
+                "name": "Enterprise",
+                "max_stops_per_request": None,
+                "unlimited_stops_per_request": True,
+                "max_fleet_units": None,
+                "max_stops_per_route": 500,
+            },
+            "usage": {"stops_limit": None, "stops_used": 90_000, "stops_remaining": None},
+        }
+    )
+    # The result drops nulls, so the names are all the agent sees of an unlimited plan.
+    shown = success_result(to_account_info(account)).structured_content
+    assert shown is not None
+    assert shown["unlimited"] == [
+        "max_stops_per_request",
+        "max_fleet_units",
+        "stops_limit",
+        "stops_remaining",
+    ]
+    assert "unlimited" not in success_result(to_account_info(core_account())).structured_content

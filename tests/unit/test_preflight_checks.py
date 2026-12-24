@@ -8,6 +8,7 @@ from vepathos_mcp.errors.codes import DomainError, ErrorCode
 from vepathos_mcp.schemas.inputs import OptimizeInput
 from vepathos_mcp.schemas.preflight_checks import (
     collect_warnings,
+    default_min_stops_cap,
     reject_impossible,
     resolve_stop_band,
     stop_band_warnings,
@@ -81,7 +82,7 @@ def test_rejects_window_ending_before_route_start() -> None:
 
 
 def test_mirrors_the_engine_stop_band() -> None:
-    assert resolve_stop_band(None, 100) == (50, "default")
+    assert resolve_stop_band(None, 100) == (20, "default")
     assert resolve_stop_band(90, 100) == (90, None)
     assert resolve_stop_band(95, 100) == (90, "margin")
     assert resolve_stop_band(6, 6) == (5, "margin")
@@ -99,13 +100,24 @@ def test_warns_when_the_engine_will_lower_min_stops() -> None:
 
 
 def test_warns_when_the_fleet_minimums_exceed_the_stops() -> None:
-    # 20 vans with max 150 and no min: the engine uses 75 each, 1500 stops for 300.
+    # 20 vans at 75 each ask for 1500 stops, and there are 300.
     inp = _base(
-        vehicles=[{"vehicle_id": "van", "count": 20, "max_stops": 150}],
+        vehicles=[{"vehicle_id": "van", "count": 20, "min_stops": 75, "max_stops": 150}],
         stops=[{"stop_id": f"s{i}", "latitude": -34.6 + i * 0.0001, "longitude": -58.4} for i in range(300)],
     )
     codes = [w["code"] for w in stop_band_warnings(inp.vehicles, len(inp.stops))]
     assert codes == ["fleet_min_above_stops"]
+
+
+def test_a_minimum_nobody_set_is_never_the_users_problem() -> None:
+    # 20 vans with max 150 and no min: 30 each would be 600 for 300 stops, so Core sends 3.
+    inp = _base(
+        vehicles=[{"vehicle_id": "van", "count": 20, "max_stops": 150}],
+        stops=[{"stop_id": f"s{i}", "latitude": -34.6 + i * 0.0001, "longitude": -58.4} for i in range(300)],
+    )
+    assert default_min_stops_cap(list(inp.vehicles), 300) == 3
+    assert stop_band_warnings(inp.vehicles, len(inp.stops)) == []
+    assert default_min_stops_cap(list(inp.vehicles), 3000) is None
 
 
 def test_a_comfortable_band_says_nothing() -> None:
@@ -198,3 +210,18 @@ def test_warns_when_the_load_only_fits_without_the_margin() -> None:
     assert "load_above_margin" in {w["code"] for w in collect_warnings(inp)}
     full = _base(vehicles=vehicles, stops=stops, max_load_ratio=1)
     assert "load_above_margin" not in {w["code"] for w in collect_warnings(full)}
+
+
+def test_the_preflight_names_the_limits_a_run_takes_from_the_plan() -> None:
+    from vepathos_mcp.clients.core_models import CorePlan
+    from vepathos_mcp.tools.import_tools import plan_limit_warnings
+
+    def said(limits: dict[str, float] | None, asked: float | None = None) -> list[str]:
+        plan = CorePlan.model_validate({"plan_id": "plan_12345", "route_limits": limits})
+        return [w["message"].split(" per route")[0] for w in plan_limit_warnings(plan, asked)]
+
+    both = {"max_route_minutes": 300, "max_route_km": 80.5}
+    assert said(both) == ["The plan's own route limits apply: 300 min and 80.5 km"]
+    # The call sets the minutes, or turns them off; the km still come from the plan.
+    assert said(both, 200) == said(both, 0) == ["The plan's own route limits apply: 80.5 km"]
+    assert said({"max_route_minutes": 300}, 0) == said(None) == []

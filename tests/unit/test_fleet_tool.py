@@ -102,3 +102,13 @@ def test_saved_depots_come_with_coordinates_and_are_omitted_when_there_are_none(
     assert "depots" not in to_catalog(catalog()).model_dump(exclude_none=True)
     # A Core from before catalog master data sends no depots at all.
     assert catalog(fleets=[], vehicles=[]).depots == []
+
+
+def test_the_stops_per_route_a_fleet_sets_reach_the_agent() -> None:
+    rows = [
+        {"vehicle_id": "12", "count": 2, "min_stops": 10, "max_stops": 60},
+        {"vehicle_id": "13", "count": 1},
+    ]
+    out = to_catalog(catalog(fleets=[{"fleet_id": "7", "vehicles": rows}]))
+    assert out.fleets is not None
+    assert [(v.min_stops, v.max_stops) for v in out.fleets[0].vehicles] == [(10, 60), (None, None)]

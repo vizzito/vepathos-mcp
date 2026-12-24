@@ -11,8 +11,8 @@ from vepathos_mcp.schemas.inputs import OptimizeInput
 
 # The per-vehicle stop band every channel shares. The engine applies it to every request
 # (route-optimizer-app src/helpers/stop_band.py); Core (validate.ts) and this preflight mirror it
-# only to tell the user before the run.
-DEFAULT_MIN_STOPS_RATIO = 0.5
+# only to tell the user before the run. An omitted minimum is Core's to fill, with the web planner's rule.
+DEFAULT_MIN_STOPS_RATIO = 0.2
 MIN_STOP_BAND_MARGIN = 0.10
 FLEET_STOP_MARGIN = 0.05
 DEPOT_NEAR_METERS = 100.0
@@ -40,15 +40,37 @@ def resolve_stop_band(min_stops: int | None, max_stops: int | None) -> tuple[int
     return min_stops, None
 
 
+def default_min_stops_cap(vehicles: list[BandVehicle], stop_count: int) -> int | None:
+    """The most an omitted minimum may be when the run has too few stops for every vehicle's share.
+
+    Core lowers those minimums itself (defaultMinStopsForRun), so they are never the user's problem.
+    """
+
+    units = sum(vehicle.count for vehicle in vehicles)
+    asked = sum(
+        vehicle.count * (vehicle.min_stops or 0)
+        if vehicle.min_stops is not None or vehicle.max_stops is None
+        else vehicle.count * math.floor(vehicle.max_stops * DEFAULT_MIN_STOPS_RATIO)
+        for vehicle in vehicles
+    )
+    if units <= 0 or asked <= math.ceil(stop_count * (1 - FLEET_STOP_MARGIN)):
+        return None
+    return max(1, math.floor(math.floor(stop_count * 1.15 / units) * DEFAULT_MIN_STOPS_RATIO))
+
+
 def stop_band_warnings(vehicles: Iterable[BandVehicle], stop_count: int) -> list[dict[str, Any]]:
     """What the engine will change in the min/max stop band, said before the run."""
 
     warnings: list[dict[str, Any]] = []
     applied: list[tuple[BandVehicle, int]] = []
+    vehicles = list(vehicles)
+    cap = default_min_stops_cap(vehicles, stop_count)
     for vehicle in vehicles:
         min_applied, reason = resolve_stop_band(vehicle.min_stops, vehicle.max_stops)
         if vehicle.max_stops is None or min_applied is None:
             continue
+        if reason == "default" and cap is not None:
+            min_applied = min(min_applied, cap)
         applied.append((vehicle, min_applied))
         if reason == "margin":
             warnings.append(
@@ -76,8 +98,7 @@ def stop_band_warnings(vehicles: Iterable[BandVehicle], stop_count: int) -> list
                 "stop_ids": [],
                 "message": (
                     f"The vehicles' minimums add up to {required} stops for {stop_count}: the engine will "
-                    f"lower each minimum above {per_vehicle} to {per_vehicle}. Omitted min_stops count "
-                    f"as 50% of max_stops."
+                    f"lower each minimum above {per_vehicle} to {per_vehicle}."
                 ),
             }
         )

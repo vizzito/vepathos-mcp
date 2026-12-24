@@ -102,6 +102,8 @@ company by the RouteHub tenant guard.
 }
 ```
 
+A vehicle in a fleet also carries `min_stops` / `max_stops` when the saved fleet sets them.
+
 Core converts every capacity to **kilograms and cubic metres** (the channel's units) and drops a
 value whose unit it does not recognise: a wrong capacity plans a route that cannot be loaded, which
 is worse than an unconstrained one. `vehicles[]` is the whole account catalog, `fleets[]` groups it
@@ -682,8 +684,16 @@ plan keeps all its stops (a dataset run restores the import's full stop list in 
   or paused in the dashboard.
 - An idempotent replay carries `plan_id`, `plan_name` and `account_url`.
 
-`vehicles[].min_stops` defaults to 1 when omitted. `schedule.max_route_minutes` turns on
-`rebalance_by_time` for that job only.
+`vehicles[].min_stops` omitted: 20% of `max_stops`, or 20% of the average load per vehicle when the run has
+too few stops for the whole fleet (the web planner's rule). `constraints.max_load_ratio` is 0.01–1.
+`schedule.max_route_minutes` (30–1440) turns on `rebalance_by_time` and is saved in the plan. Omitted, the
+plan's own duration limit applies, as its distance limit always does (each vehicle's own when the plan sets none
+for the run); 0 turns the duration limit off. A rule the account's plan does not include is not inherited.
+`GET /plans/{id}` shows them in `route_limits`: `{ "max_route_minutes": 300, "max_route_km": 80 }`, or null.
+
+The engine runs with the settings of the job's plan, the ones the dashboard shows and would send: service
+plus parking time, tolerances, U-turns, where routes end, load ratios. What the request states wins and is
+written to the plan. A new plan starts from the dashboard's defaults and the account's preferences.
 
 ## `POST /api/mcp/v1/optimization/jobs/{job_id}/map`
 

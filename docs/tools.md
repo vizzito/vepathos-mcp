@@ -183,7 +183,7 @@ increasing the vehicle count to cover the demand, not a "test" fleet.
 ## `list_fleet`
 
 What the account has saved: vehicles and fleets, with capacity in kg and m³, shaped to drop into
-`optimize_routes` as `vehicles[]`, and **depots** (`depot_id`, `name`, `latitude`,
+`optimize_routes` as `vehicles[]` (with `min_stops` / `max_stops` when the saved fleet sets them), and **depots** (`depot_id`, `name`, `latitude`,
 `longitude`) to pass as `depot`. No arguments, read-only, charges no stops. `empty: true` means the
 account has no vehicles saved — then ask the user to describe them. Depots are RouteHub milestones
 tagged `DEPOT` (all of them when the account tagged none, as the dashboard does).
@@ -309,11 +309,11 @@ Assigns stops to vehicles and sequences each route from one depot (vehicle routi
 | `vehicles[]` | array (1–50) | yes | Vehicle types. |
 | `vehicles[].vehicle_id` | string | yes | A saved vehicle's id from `list_fleet`, or a label for one the account has not saved: `[A-Za-z0-9_.-]`, max 32, unique (case-insensitive). Echoed on routes. |
 | `vehicles[].count` | integer 1–500 | no (1) | Identical units available. |
-| `vehicles[].min_stops` | integer | no (50% of `max_stops`) | Floor per route. The engine lowers it to floor(max×0.9) when higher, and lowers the fleet's minimums when they add up to more than 95% of the stops; the preflight warns (`stop_band_margin`, `fleet_min_above_stops`). |
+| `vehicles[].min_stops` | integer | no (20% of `max_stops`, less when the run has few stops) | Floor per route, the web planner's default. The engine lowers it to floor(max×0.9) when higher, and lowers the fleet's minimums when they add up to more than 95% of the stops; the preflight warns (`stop_band_margin`, `fleet_min_above_stops`). |
 | `vehicles[].max_stops` | integer | no | Maximum stops per vehicle route. |
 | `vehicles[].max_weight_kg` | number > 0 | no | Setting it on any vehicle **enforces** weight capacity unless `use_weight=false`. Every vehicle and stop must then carry weight. |
 | `vehicles[].max_volume_m3` | number > 0 | no | Same rule for volume. |
-| `max_load_ratio` | number 0.5–1 | no (0.95) | Highest share of each vehicle's weight and volume capacity to fill. The 5% margin is the default in every channel; 1 fills vehicles completely. The preflight warns `load_above_margin` when the load only fits without the margin. |
+| `max_load_ratio` | number 0.01–1 | no (the plan's own; 0.95 in a new plan) | Highest share of each vehicle's weight and volume capacity to fill: 0.3 fills up to 30%. There is no minimum to set (it is 0). The 5% margin is the default in every channel; 1 fills vehicles completely. The preflight warns `load_above_margin` when the load only fits without the margin. |
 | `use_weight` / `use_volume` | boolean | no (follow the vehicles' capacities) | `false` keeps weights or volumes for reference without optimizing by them; `true` needs the matching vehicle capacity. |
 | `use_time_windows` | boolean | no (follow the data) | `false` keeps windows for reference. |
 | `stops[].stop_id` | string | yes | Max 64 chars, unique. Echoed in results. |
@@ -326,7 +326,7 @@ Assigns stops to vehicles and sequences each route from one depot (vehicle routi
 | `time_zone` | IANA name | no (`UTC`) | e.g. `America/New_York`. |
 | `service_time_minutes` | number 0–240 | no | Minutes spent at each stop. |
 | `average_speed_kph` | number 5–130 | no | Fixed driving speed. Omitted: driving times follow the type of each road. |
-| `max_route_minutes` | number 30–1440 | no | Soft journey target; turns on `rebalance_by_time` for this job only. |
+| `max_route_minutes` | number 30–1440, or 0 | no (the plan's own limit, if it has one) | Soft journey target, saved in the plan. 0 turns the plan's limit off. A plan's distance limit always applies; it is changed in the dashboard. The preflight names what comes from the plan (`plan_route_limits`). |
 | `exclude_stop_ids` | array | no | With `plan_id` / `dataset_id` only: left out of this run, kept in the plan. |
 | `idempotency_key` | string 8–128 | no | Override the automatic deduplication key. |
 | `confirmed` | boolean | no (`false`) | With the gate on, `false` returns a preflight and charges nothing; `true` submits the job. |

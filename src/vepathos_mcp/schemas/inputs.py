@@ -9,10 +9,18 @@ from __future__ import annotations
 
 import json
 from datetime import date as _date
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from pydantic_core import PydanticCustomError
 
 from vepathos_mcp.errors.codes import DomainError, ErrorCode
@@ -30,6 +38,7 @@ IDEMPOTENCY_KEY_PATTERN = r"^[A-Za-z0-9_.:-]{8,128}$"
 
 MAX_STOPS = 25_000
 MAX_VEHICLE_TYPES = 50
+MIN_LOAD_RATIO = 0.01
 MAX_ISSUES = 10
 
 
@@ -42,6 +51,23 @@ class Depot(StrictModel):
 
     latitude: float = Field(ge=-90, le=90, description="Depot latitude in decimal degrees (WGS84).")
     longitude: float = Field(ge=-180, le=180, description="Depot longitude in decimal degrees (WGS84).")
+
+
+MAX_ROUTE_MINUTES_DESCRIPTION = (
+    "Target journey length per route in minutes (travel + service), 30-1440. A balancing target, not a hard "
+    "limit: the engine evens routes out towards it and some may run longer. Tell the user it is a target, "
+    "check the durations in the result, and when routes exceed it offer more vehicles or fewer stops per "
+    "vehicle. Omitted: a saved plan's own limit applies. 0 only when the user asks for no limit."
+)
+
+
+def _off_or_a_workable_route(value: float) -> float:
+    if 0 < value < 30:
+        raise PydanticCustomError("max_route_minutes", "use 30 to 1440 minutes, or 0 for no limit")
+    return value
+
+
+RouteMinutes = Annotated[float, Field(ge=0, le=24 * 60), AfterValidator(_off_or_a_workable_route)]
 
 
 class Vehicle(StrictModel):
@@ -65,7 +91,7 @@ class Vehicle(StrictModel):
         None,
         ge=0,
         le=10_000,
-        description="Minimum stops one vehicle should serve. Omitted: 50% of max_stops. It must stay at "
+        description="Minimum stops one vehicle should serve. Omitted: 20% of max_stops. It must stay at "
         "least 10% under max_stops; a higher value is lowered to floor(max_stops x 0.9), with a warning.",
     )
     max_stops: int | None = Field(
@@ -145,15 +171,7 @@ class Schedule(StrictModel):
         None, ge=0, le=240, description="Minutes spent at each stop (unloading, hand-off)."
     )
     average_speed_kph: float | None = Field(None, ge=5, le=130, description=AVERAGE_SPEED_DESCRIPTION)
-    max_route_minutes: float | None = Field(
-        None,
-        ge=30,
-        le=24 * 60,
-        description="Target journey length per route in minutes (travel + service). A balancing target, not "
-        "a hard limit: the engine evens routes out towards it and some may run longer. Tell the user it is a "
-        "target, check the durations in the result, and when routes exceed it offer more vehicles or fewer "
-        "stops per vehicle.",
-    )
+    max_route_minutes: RouteMinutes | None = Field(None, description=MAX_ROUTE_MINUTES_DESCRIPTION)
 
     @field_validator("date")
     @classmethod
@@ -206,11 +224,10 @@ class OptimizeInput(StrictModel):
     )
     max_load_ratio: float | None = Field(
         None,
-        # 0, not 0.5: the floor was the schema's alone (nothing here needs it, load_margin_warnings just
-        # multiplies), and the web accepted values under it, so a card set to 30 % was refused at the door.
-        ge=0,
+        # Same floor as Core. Any share the web accepts, except 0: it fills nothing and the engine rejects it.
+        ge=MIN_LOAD_RATIO,
         le=1,
-        description="Highest share of each vehicle's weight/volume capacity to fill. "
+        description="Highest share of each vehicle's weight/volume capacity to fill, 0.01-1 (0.3 = 30%). "
         "Default 0.95 (5% margin); 1 only when the user asks to fill vehicles completely.",
     )
     use_time_windows: bool | None = Field(
@@ -420,11 +437,6 @@ def validation_error_to_domain(exc: ValidationError) -> DomainError:
     )
 
 
-MAX_ROUTE_MINUTES_DESCRIPTION = (
-    "Target journey length per route in minutes (travel + service). A balancing target, not a hard limit: "
-    "the engine evens routes out towards it and some may run longer. Tell the user it is a target, check "
-    "the durations in the result, and when routes exceed it offer more vehicles or fewer stops per vehicle."
-)
 CONFIRMED_DESCRIPTION = (
     "Set true only after the user has seen what will be sent and how many stops it charges, and agreed. "
     "While false the call optimizes nothing and charges nothing: it returns a preflight of this exact "
@@ -504,9 +516,7 @@ class OptimizeRoutesInput(StrictModel):
     )
     service_time_minutes: float | None = Field(None, ge=0, le=240, description="Minutes spent at each stop.")
     average_speed_kph: float | None = Field(None, ge=5, le=130, description=AVERAGE_SPEED_DESCRIPTION)
-    max_route_minutes: float | None = Field(
-        None, ge=30, le=24 * 60, description=MAX_ROUTE_MINUTES_DESCRIPTION
-    )
+    max_route_minutes: RouteMinutes | None = Field(None, description=MAX_ROUTE_MINUTES_DESCRIPTION)
     use_weight: bool | None = Field(
         None,
         description="Optimize by weight. Omit to follow the vehicles' max_weight_kg; false keeps weights "
@@ -524,12 +534,11 @@ class OptimizeRoutesInput(StrictModel):
     )
     max_load_ratio: float | None = Field(
         None,
-        # 0, not 0.5: the floor was the schema's alone (nothing here needs it, load_margin_warnings just
-        # multiplies), and the web accepted values under it, so a card set to 30 % was refused at the door.
-        ge=0,
+        # Same floor as Core. Any share the web accepts, except 0: it fills nothing and the engine rejects it.
+        ge=MIN_LOAD_RATIO,
         le=1,
-        description="Highest share of each vehicle's weight/volume capacity to fill. Default 0.95 (5% "
-        "margin); 1 only when the user asks to fill vehicles completely.",
+        description="Highest share of each vehicle's weight/volume capacity to fill, 0.01-1 (0.3 = 30%). "
+        "Omitted: the plan's own, 0.95 in a new plan; 1 only when the user asks to fill vehicles completely.",
     )
     exclude_stop_ids: list[str] | None = Field(
         None,

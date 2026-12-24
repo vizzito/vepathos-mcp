@@ -75,6 +75,11 @@ class PlanDepot(OutputModel):
     longitude: float | None = None
 
 
+class PlanRouteLimits(OutputModel):
+    max_route_minutes: float | None = None
+    max_route_km: float | None = None
+
+
 class PlanSummary(FreeRetryFields):
     plan_id: str = Field(description="Pass to optimize by plan, or to list_plans for its details.")
     name: str | None = None
@@ -103,6 +108,9 @@ class PlanDetail(PlanSummary):
     with_time_window: int | None = Field(None, description="Stops carrying a time window.")
     total_weight_kg: float | None = Field(None, description="Sum of stop weights. Null: no stop has one.")
     total_volume_m3: float | None = Field(None, description="Sum of stop volumes. Null: no stop has one.")
+    route_limits: PlanRouteLimits | None = Field(
+        None, description="Limits set in the plan: a run applies them unless it names its own."
+    )
     last_run_history_id: str | None = None
     created_at: str | None = None
     last_agent_run: dict[str, Any] | None = Field(

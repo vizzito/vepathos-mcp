@@ -22,14 +22,14 @@ Target: the engine computes derived values itself, and both builders stop sendin
 | Engine key | Web (routehub) | Shopify planner | RapidAPI | MCP |
 |---|---|---|---|---|
 | `start_time_minutes_route` | lot `schedule.start_at` **converted to UTC** > omitted | run `routeStartTime` > shop `runDefaults.routeStartTime` (08:00), **local** > 720 | `options.route_start_time` > 720 | `schedule.route_start_time` > 720 |
-| `service_time_min` | lot `routing.service_time_min` > omitted | shop `runDefaults.serviceTimeMin` (3) > 2.2 | `options.service_time_min` > 2.2 | `schedule.service_time_minutes` > 2.2 |
-| `early` / `late_tolerance_min` | lot config > omitted | fixed 5 / 10 | fixed | fixed |
+| `service_time_min` | lot `routing.service_time_min` > omitted | shop `runDefaults.serviceTimeMin` (3) > 2.2 | `options.service_time_min` > 2.2 | `schedule.service_time_minutes` > the plan's service + parking (1.1 + 2 in a new plan) |
+| `early` / `late_tolerance_min` | lot config > omitted | fixed 5 / 10 | fixed | the plan's (15 / 15 in a new plan) |
 | `use_graph_travel_time` (times by road type) / `avg_speed_kph` | lot config; on by default | on, 40 as fallback | on; `options.avg_speed_kph` = that fixed speed | on; `schedule.average_speed_kph` = that fixed speed |
 | `optimize_time_windows` | lot `schedule.respect_delivery_windows` | plan capability + windows + shop flag | `options` + plan capability | `use_time_windows` (Core `constraints.time_windows`); omitted: on when a stop has a window |
 | `rebalance_by_size` | lot `rebalance` branch (a `rebalance` object without it turns size **off**) | plan capability (shop `bySize` is dropped) | plan capability | plan capability |
 | `rebalance_by_volume` / `by_weight`, load ratios | lot `rebalance.*` > model 0.4–0.95 / 0.01–0.95 | shop flags, `runDefaults.loadWeight/loadVolume` (0–0.95) | `options.*` > 0–1 | `use_volume` / `use_weight` (Core `constraints`); omitted: on when a vehicle declares that capacity. Ratios 0–1. Until 2026-09-17 always off, so capacities never bound |
-| `rebalance_by_time` / `max_time_minutes_per_route` | lot `rebalance_by_time` > vehicle route time > 60–420 | not sent | `options.*` | `schedule.max_route_minutes` |
-| `min_stops` / `max_stops` (`deliveries_qty`) | vehicle overrides > defaults > lot route stops > computed fallback | `VehiclePreset` | request; `min` omitted when not sent | request; `min` omitted when not sent |
+| `rebalance_by_time` / `max_time_minutes_per_route` | lot `rebalance_by_time` > vehicle route time > 60–420 | not sent | `options.*` | `schedule.max_route_minutes` (0 = off) > the plan's limits, like the web |
+| `min_stops` / `max_stops` (`deliveries_qty`) | vehicle overrides > defaults > lot route stops > computed fallback | `VehiclePreset` | request; `min` omitted when not sent | request; `min` omitted → 20% of max, capped when the run has few stops (web planner's rule) |
 | Stop band (all channels) | **Engine** (`route-optimizer-app` `src/helpers/stop_band.py`), on every request: min omitted → 50% of max; min ≤ floor(max × 0.9) (lowered, `stop_band_margin`); Σ(qty × min) ≤ ceil(stops × 0.95) (lowered, `fleet_min_above_stops`). RouteHub also rejects lot totals outside ±5% of the addresses when queuing. Mirrors for previews: `lot_plan_adapter.py` log, Core `resolveStopBand`, MCP `preflight_checks.py` | same | same | same |
 | `force_vehicles_fleet_match` | lot `clustering` > env > `false` | fixed `true` | fixed `true` | fixed `true` |
 | `min` / `max_size_cluster` | computed `ceil(stops / vehicle units)` / `floor(max / 2)`, ×1.15–1.25 when fleet is dynamic | computed, same base formula (`computeClusterSizes`). Until 2026-09-16: fixed 12 / 28 | same | same |

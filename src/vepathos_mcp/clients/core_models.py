@@ -83,6 +83,11 @@ class CorePlanDepot(CoreModel):
     lng: float | None = None
 
 
+class CoreRouteLimits(CoreModel):
+    max_route_minutes: float | None = None
+    max_route_km: float | None = None
+
+
 class CorePlan(CoreFreeRetry):
     """`GET /plans/{plan_id}` and each row of `GET /plans`: counts and cost, never the stops."""
 
@@ -103,6 +108,8 @@ class CorePlan(CoreFreeRetry):
     with_volume: int | None = None
     with_time_window: int | None = None
     depot: CorePlanDepot | None = None
+    # Limits set in the plan; a run that names none takes them. Null when it has none.
+    route_limits: CoreRouteLimits | None = None
     optimizing: bool | None = None
     last_run_history_id: str | None = None
     last_run_at: str | None = None
@@ -247,6 +254,9 @@ class CoreCatalogVehicle(CoreModel):
     vehicle_id: str
     name: str | None = None
     count: int | None = None
+    # Stops per route a saved fleet sets for this vehicle; absent when it sets none.
+    min_stops: int | None = None
+    max_stops: int | None = None
     max_weight_kg: float | None = None
     max_volume_m3: float | None = None
 

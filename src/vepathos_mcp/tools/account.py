@@ -51,6 +51,20 @@ def account_label(account: CoreAccount) -> str | None:
     return (identity.account_id or "").strip() or None
 
 
+def unlimited_limits(account: CoreAccount) -> list[str] | None:
+    """Limits Core sent as null, which means unlimited. Results drop nulls, so they are named instead;
+    a limit Core did not send at all stays unknown."""
+
+    plan, usage = account.plan, account.usage
+    names = ["max_stops_per_request"] if plan.unlimited_stops_per_request else []
+    for model, fields in (
+        (plan, ("max_fleet_units", "max_stops_per_route")),
+        (usage, ("stops_limit", "stops_remaining")),
+    ):
+        names += [f for f in fields if f in model.model_fields_set and getattr(model, f) is None]
+    return names or None
+
+
 def to_account_info(account: CoreAccount) -> AccountInfo:
     plan = account.plan
     usage = account.usage
@@ -60,7 +74,7 @@ def to_account_info(account: CoreAccount) -> AccountInfo:
         plan=AccountPlan(
             id=plan.id,
             name=plan.name,
-            # Core sends null for "unlimited"; the flag keeps that from reading as "unknown".
+            # Core sends null for "unlimited"; `unlimited` below keeps that from reading as "unknown".
             max_stops_per_request=None if plan.unlimited_stops_per_request else plan.max_stops_per_request,
             max_fleet_units=plan.max_fleet_units,
             max_stops_per_route=plan.max_stops_per_route,
@@ -74,6 +88,7 @@ def to_account_info(account: CoreAccount) -> AccountInfo:
             period_start=usage.period_start,
             period_end=usage.period_end,
         ),
+        unlimited=unlimited_limits(account),
         full_trial_available=account.full_trial_available,
     )
 

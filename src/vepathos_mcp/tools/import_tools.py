@@ -21,7 +21,10 @@ from vepathos_mcp.clients.public_fetch import PublicFetchError, fetch_public_htt
 from vepathos_mcp.errors.codes import DomainError, ErrorCode
 from vepathos_mcp.schemas.inputs import (
     DEPOT_NAME_MAX,
+    MAX_ROUTE_MINUTES_DESCRIPTION,
+    MIN_LOAD_RATIO,
     PLAN_ID_PATTERN,
+    RouteMinutes,
     StrictModel,
     coerce_json_fields,
     validation_error_to_domain,
@@ -178,7 +181,7 @@ class DatasetVehicle(StrictModel):
         None,
         ge=0,
         le=10_000,
-        description="Minimum stops per vehicle. Omitted: 50% of max_stops. It must stay at least 10% under "
+        description="Minimum stops per vehicle. Omitted: 20% of max_stops. It must stay at least 10% under "
         "max_stops; a higher value is lowered to floor(max_stops x 0.9), with a warning.",
     )
     max_stops: int | None = Field(None, ge=1, le=10_000)
@@ -227,12 +230,11 @@ class OptimizePlanInput(StrictModel):
     )
     max_load_ratio: float | None = Field(
         None,
-        # 0, not 0.5: the floor was the schema's alone (nothing here needs it, load_margin_warnings just
-        # multiplies), and the web accepted values under it, so a card set to 30 % was refused at the door.
-        ge=0,
+        # Same floor as Core. Any share the web accepts, except 0: it fills nothing and the engine rejects it.
+        ge=MIN_LOAD_RATIO,
         le=1,
-        description="Highest share of each vehicle's weight/volume capacity to fill. "
-        "Default 0.95 (5% margin); 1 only when the user asks to fill vehicles completely.",
+        description="Highest share of each vehicle's weight/volume capacity to fill, 0.01-1 (0.3 = 30%). "
+        "Omitted: the plan's own, 0.95 in a new plan; 1 only when the user asks to fill vehicles completely.",
     )
     use_time_windows: bool | None = Field(
         None,
@@ -243,15 +245,7 @@ class OptimizePlanInput(StrictModel):
     time_zone: str = Field("UTC", max_length=64)
     service_time_minutes: float | None = Field(None, ge=0, le=240)
     average_speed_kph: float | None = Field(None, ge=5, le=130)
-    max_route_minutes: float | None = Field(
-        None,
-        ge=30,
-        le=24 * 60,
-        description="Target journey length per route in minutes (travel + service). A balancing target, not "
-        "a hard limit: the engine evens routes out towards it and some may run longer. Tell the user it is "
-        "a target, check the durations in the result, and when routes exceed it offer more vehicles or "
-        "fewer stops per vehicle.",
-    )
+    max_route_minutes: RouteMinutes | None = Field(None, description=MAX_ROUTE_MINUTES_DESCRIPTION)
     date: str | None = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     confirmed: bool = False
     idempotency_key: str | None = Field(None, pattern=r"^[A-Za-z0-9_.:-]{8,128}$")
@@ -674,7 +668,31 @@ def dataset_warnings(inp: OptimizePlanInput, dataset: StoredStops) -> list[dict[
         )
     if isinstance(dataset, CorePlan):
         warnings.extend(plan_warnings(dataset))
+        warnings.extend(plan_limit_warnings(dataset, inp.max_route_minutes))
     return warnings
+
+
+def plan_limit_warnings(plan: CorePlan, asked_minutes: float | None) -> list[dict[str, Any]]:
+    """Limits this run takes from the plan because the call names none: the user may not remember them."""
+
+    limits = plan.route_limits
+    if limits is None:
+        return []
+    applied = []
+    if limits.max_route_minutes and asked_minutes is None:
+        applied.append(f"{limits.max_route_minutes:g} min")
+    if limits.max_route_km:
+        applied.append(f"{limits.max_route_km:g} km")
+    if not applied:
+        return []
+    return [
+        {
+            "code": "plan_route_limits",
+            "message": f"The plan's own route limits apply: {' and '.join(applied)} per route. "
+            "Tell the user. max_route_minutes changes the minutes (0: no limit); the km are changed in the "
+            "plan (account_url).",
+        }
+    ]
 
 
 def plan_warnings(plan: CorePlan) -> list[dict[str, Any]]:

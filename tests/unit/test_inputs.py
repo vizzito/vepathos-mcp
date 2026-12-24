@@ -114,6 +114,22 @@ def test_only_the_flags_the_caller_set_reach_core() -> None:
     }
 
 
+def test_a_vehicle_can_be_filled_to_any_share_but_zero() -> None:
+    from vepathos_mcp.schemas.inputs import parse_optimize_routes_input
+
+    plan_run = {"plan_id": "plan_12345", "depot": {"depot_id": "3"}, "vehicles": [{"vehicle_id": "van"}]}
+    for parse, args in (
+        (parse_optimize_input, sample_arguments(stops=2)),
+        (parse_optimize_routes_input, plan_run),
+    ):
+        for ratio in (0.01, 0.3, 1):
+            assert parse({**args, "max_load_ratio": ratio}).max_load_ratio == ratio
+        # The engine cannot fill to 0%: said here, not after the run was sent.
+        for ratio in (0, 1.01):
+            with pytest.raises(DomainError):
+                parse({**args, "max_load_ratio": ratio})
+
+
 def test_time_window_order_and_format() -> None:
     args = sample_arguments(stops=1)
     args["schedule"]["route_start_time"] = "08:00"
@@ -199,3 +215,21 @@ def test_a_stored_run_refuses_a_constraint_its_vehicles_cannot_carry() -> None:
         # false is how a caller keeps the data for reference without routing by it.
         OptimizePlanInput.model_validate({**base, "vehicles": [{**without[0], field: 900}], flag: True})
         OptimizePlanInput.model_validate({**base, "vehicles": without, flag: False})
+
+
+def test_route_minutes_are_a_workable_limit_or_none_at_all() -> None:
+    from vepathos_mcp.schemas.inputs import parse_optimize_routes_input
+    from vepathos_mcp.schemas.mapping import to_core_request
+
+    plan_run = {"plan_id": "plan_12345", "depot": {"depot_id": "3"}, "vehicles": [{"vehicle_id": "van"}]}
+    for minutes in (0, 30, 300, 1440):
+        parsed = parse_optimize_routes_input({**plan_run, "max_route_minutes": minutes})
+        assert parsed.max_route_minutes == minutes
+    for minutes in (-1, 10, 1441):
+        with pytest.raises(DomainError):
+            parse_optimize_routes_input({**plan_run, "max_route_minutes": minutes})
+    # 0 turns the plan's limit off, so it has to reach Core; omitted, the plan's applies.
+    args = sample_arguments(stops=2)
+    assert "max_route_minutes" not in to_core_request(parse_optimize_input(args), "2026-12-23")["schedule"]
+    args.setdefault("schedule", {})["max_route_minutes"] = 0
+    assert to_core_request(parse_optimize_input(args), "2026-12-23")["schedule"]["max_route_minutes"] == 0

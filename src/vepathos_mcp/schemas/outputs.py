@@ -450,6 +450,9 @@ class AccountInfo(OutputModel):
     account_id: str | None = Field(None, description="Vepathos account id. Use it to tell accounts apart.")
     plan: AccountPlan | None = None
     usage: AccountUsage | None = None
+    unlimited: list[str] | None = Field(
+        None, description="Limits this plan does not have (e.g. stops_remaining): say unlimited, not unknown."
+    )
     full_trial_available: bool | None = Field(
         None, description="Whether the one-time full-feature optimization is still unused."
     )
@@ -468,6 +471,8 @@ class FleetVehicle(OutputModel):
     vehicle_id: str = Field(description="Pass as vehicles[].vehicle_id so routes name the real vehicle.")
     name: str | None = Field(None, description="Label the account gave it, for talking to the user.")
     count: int | None = Field(None, description="Units of this vehicle in the fleet.")
+    min_stops: int | None = Field(None, description="Stops per route the fleet sets. Pass it to the run.")
+    max_stops: int | None = Field(None, description="Stops per route the fleet sets. Pass it to the run.")
     max_weight_kg: float | None = Field(None, description="Payload capacity, kg. Null when not set.")
     max_volume_m3: float | None = Field(None, description="Cargo volume, m3. Null when not set.")
 
