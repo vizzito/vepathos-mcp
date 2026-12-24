@@ -110,7 +110,7 @@ absent), so a new chat can repeat or vary the last run after confirming it. Neve
 
 One tool, three sources, exactly one per call, so every host has one: `file` for hosts that hand
 attachments to tools (ChatGPT `fileParams`; recovered from `_meta` when the model leaves it out); `url`
-for the rest (Claude, Gemini, Cursor, a console): a public https link, or a Google Drive, Sheets or Docs
+for the rest (Claude, Gemini, Cursor, a console): a public https link, or a Google Drive or Sheets
 share link as the user copied it; and `text` for rows the user pasted or the text of a CSV or JSON file
 (a few hundred rows). Street addresses go this way too: Smart Import geocodes them, so a list of
 addresses becomes a plan the agent optimizes by id instead of coordinates it carries. Two sources answer

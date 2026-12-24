@@ -356,12 +356,12 @@ GET_RESULT_DESCRIPTION = (
 
 IMPORT_TITLE = "Import deliveries"
 IMPORT_DESCRIPTION = (
-    "Import deliveries into Vepathos so their rows never pass through this chat: a file, a link or "
-    "pasted rows, street addresses included (it geocodes them, so they skip geocode_addresses). What a "
-    "row carries besides the address — customer, phone, packages, weight, volume, note, delivery "
-    "window — survives only here, however few rows. Send one source: file when your "
-    "host hands attachments to tools (ChatGPT: _meta openai/fileParams); url for a public https link or "
-    "a Google Drive, Sheets or Docs share link as copied; text for pasted rows or a CSV or JSON file's "
+    "Import a delivery list into Vepathos from a file, a link or pasted rows: a spreadsheet, CSV or "
+    "JSON. It geocodes the street addresses, so they skip geocode_addresses, and answers with counts "
+    "and ids, not the rows. What a row carries besides the address — customer, phone, packages, "
+    "weight, volume, note, delivery window — is kept only here, however few rows. Send one source: file "
+    "when your host hands attachments to tools (ChatGPT: _meta openai/fileParams); url for a public "
+    "https link or a Google Drive or Sheets share link as copied; text for pasted rows or a CSV or JSON file's "
     "text (a few hundred rows; larger files go by url). A path on the user's disk is not a url: this "
     "server cannot read it. When your host can read local files, send a CSV or JSON file's text as text; "
     "for a spreadsheet (.xlsx) ask for a share link or a CSV export, or let the user upload it in their "
@@ -393,7 +393,7 @@ UPDATE_MAPPING_DESCRIPTION = (
     "Correct an import's column mapping without re-uploading: {source_column: vepathos_field}, or "
     "{field, unit, format} for a column in another unit (lb, in, l) or date/number format. When the "
     "user corrects a unit ('those were cm3'), fix it here, never by converting the rows yourself. "
-    "Returns the updated summary."
+    "The corrected rows replace the stops of the import's plan. Returns the updated summary."
 )
 
 LIST_DATASETS_TITLE = "List datasets"

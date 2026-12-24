@@ -38,7 +38,7 @@ EXPECTED_TOOL_NAMES = (
 
 # sha256 of sorted (name, description) pairs with gate off (prod default as of 16/09) and import tools on.
 # Changed on 0.9.0: manage_vehicle and manage_depot became one manage_catalog.
-EXPECTED_DESC_HASH_GATE_OFF = "a78714b824d9254bf3181871b7f193ffcf042c38caede475ad3613767d75d6d9"
+EXPECTED_DESC_HASH_GATE_OFF = "86435267a562b380ee2b1dc7a5b89f6c0d63ef8f2a938f03c320170cc857b4c6"
 
 
 CATALOG_WRITE_TOOLS = {"manage_catalog"}

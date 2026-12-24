@@ -373,6 +373,14 @@ def test_a_host_with_a_shell_is_told_not_to_do_the_servers_work() -> None:
     assert "never by converting the rows yourself" in d.UPDATE_MAPPING_DESCRIPTION
 
 
+def test_the_import_claims_only_what_it_does() -> None:
+    # OpenAI's scan, 2026-12-24: pasted rows do pass through the chat, and a Google Doc exports as .docx,
+    # which Smart Import refuses.
+    assert "never pass through" not in d.IMPORT_DESCRIPTION
+    assert "Docs" not in d.IMPORT_DESCRIPTION
+    assert "answers with counts and ids, not the rows" in d.IMPORT_DESCRIPTION
+
+
 def test_progress_reaches_the_user_because_a_chat_has_no_progress_bar() -> None:
     text = d.GET_RESULT_DESCRIPTION
     assert "tell the user the percent and the stage" in text and "poll_after_seconds" in text

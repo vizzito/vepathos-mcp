@@ -110,7 +110,7 @@ class ImportDeliveriesInput(StrictModel):
     url: str | None = Field(
         None,
         max_length=2048,
-        description="Public https URL of the file, or a Google Drive, Sheets or Docs share link as copied.",
+        description="Public https URL of the file, or a Google Drive or Sheets share link as copied.",
     )
     text: str | None = Field(
         None,
