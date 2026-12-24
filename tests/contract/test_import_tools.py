@@ -786,3 +786,74 @@ async def test_import_by_url_lets_the_download_name_the_file(mcp_client: Callabl
         assert not is_error
         row = next(d for d in listed["datasets"] if d["dataset_id"] == named["dataset_id"])
         assert row["filename"] == "zona-1.csv"
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        {"text": "id,address,city\n1,San Martin 100,Cordoba"},
+        {"url": "https://files.example.com/a.csv"},
+        {"file": {"download_url": "https://files.example.com/a.csv", "file_name": "a.csv"}},
+    ],
+    ids=["text", "url", "file"],
+)
+async def test_an_import_sends_the_country_of_its_addresses(
+    mcp_client: Callable[..., Any], monkeypatch: pytest.MonkeyPatch, source: dict[str, Any]
+) -> None:
+    # Core picks between cities with the same name (Cordoba in AR, ES, MX) by this country.
+    sent: list[dict[str, Any]] = []
+    create_import = VepathosApiClient.create_import
+
+    async def spy(self: VepathosApiClient, caller: Any, body: dict[str, Any], **kwargs: Any) -> Any:
+        sent.append(body)
+        return await create_import(self, caller, body, **kwargs)
+
+    async def download(url: str, *, max_bytes: int) -> tuple[bytes, str | None]:
+        return b"id,address,city\n1,San Martin 100,Cordoba", "text/csv"
+
+    monkeypatch.setattr(VepathosApiClient, "create_import", spy)
+    monkeypatch.setattr(import_tools, "fetch_public_https", download)
+    async with await mcp_client() as client:
+        is_error, payload = await call(client, "import_deliveries", {**source, "depot_country": "AR"})
+    assert not is_error, payload
+    assert [body.get("depot_country") for body in sent] == ["AR"]
+
+
+@pytest.mark.parametrize(
+    ("core_fields", "message"),
+    [
+        (
+            {"message": 'We couldn\'t find the city "Nowhereville" in US.'},
+            'We couldn\'t find the city "Nowhereville" in US.',
+        ),
+        ({}, "The import failed."),
+    ],
+    ids=["core-says-why", "core-says-nothing"],
+)
+async def test_a_failed_import_says_why(
+    mcp_client: Callable[..., Any],
+    monkeypatch: pytest.MonkeyPatch,
+    core_fields: dict[str, Any],
+    message: str,
+) -> None:
+    async def failed(self: VepathosApiClient, caller: Any, import_id: str) -> dict[str, Any]:
+        return {"import_id": import_id, "dataset_id": "mcp_ds_1", "status": "failed", **core_fields}
+
+    monkeypatch.setattr(VepathosApiClient, "get_import", failed)
+    async with await mcp_client() as client:
+        is_error, result = await call(client, "get_import_result", {"import_id": "mcpi_failed_1"})
+    # The poll worked and the import did not: the ids and the status stay readable next to the error.
+    assert not is_error
+    assert result["status"] == "failed" and result["dataset_id"] == "mcp_ds_1"
+    assert "poll_after_seconds" not in result
+    error = result["error"]
+    assert error["message"] == message
+    assert error["code"] == "INTERNAL_ERROR" and error["retryable"] is False
+    assert "import" in error["suggestion"]
+
+
+async def test_only_a_failed_import_carries_an_error(mcp_client: Callable[..., Any]) -> None:
+    async with await mcp_client() as client:
+        created = await _import(client)
+        _, result = await call(client, "get_import_result", {"import_id": created["import_id"]})
+    assert result["status"] == "completed" and "error" not in result

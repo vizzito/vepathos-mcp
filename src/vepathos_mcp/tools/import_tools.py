@@ -19,6 +19,7 @@ from vepathos_mcp.clients.core_models import CoreDataset, CorePlan
 from vepathos_mcp.clients.google_drive import normalize_public_download_url
 from vepathos_mcp.clients.public_fetch import PublicFetchError, fetch_public_https
 from vepathos_mcp.errors.codes import DomainError, ErrorCode
+from vepathos_mcp.errors.mapping import MAX_MESSAGE_CHARS
 from vepathos_mcp.schemas.inputs import (
     DEPOT_NAME_MAX,
     MAX_ROUTE_MINUTES_DESCRIPTION,
@@ -478,6 +479,19 @@ def model_summary(summary: Any) -> Any:
     return shown
 
 
+def import_error(result: dict[str, Any]) -> dict[str, Any] | None:
+    """Why an import failed, in Core's words. Polling again cannot change it, so it is not retryable."""
+
+    if result.get("status") != "failed":
+        return None
+    return DomainError(
+        ErrorCode.INTERNAL_ERROR,
+        str(result.get("message") or "The import failed.")[:MAX_MESSAGE_CHARS],
+        suggestion="Tell the user why it failed. Once that is fixed, import the deliveries again.",
+        retryable=False,
+    ).to_payload()
+
+
 def import_view(result: dict[str, Any], import_id: str, *, poll: bool) -> ImportResultView:
     """An import as the model sees it: the plan its stops loaded into and what optimizing it costs."""
 
@@ -489,6 +503,7 @@ def import_view(result: dict[str, Any], import_id: str, *, poll: bool) -> Import
         expires_at=result.get("expires_at"),
         poll_after_seconds=POLL_AFTER_SECONDS if poll else None,
         progress=result.get("progress"),
+        error=import_error(result),
         **placement_fields(result),
         **free_retry_fields(result),
     )
@@ -507,6 +522,8 @@ def make_import_deliveries_tool(deps: ToolDeps) -> Any:
                 body["timezone"] = inp.timezone
             if inp.plan_id:
                 body["plan_id"] = inp.plan_id
+            if inp.depot_country:
+                body["depot_country"] = inp.depot_country
 
             if inp.text is not None:
                 body["text"] = inp.text
@@ -515,8 +532,6 @@ def make_import_deliveries_tool(deps: ToolDeps) -> Any:
             else:
                 # ChatGPT sometimes leaves the attachment in _meta instead of the `file` argument.
                 file_ref = inp.file or (None if inp.url else _file_from_meta(arguments))
-                if inp.depot_country:
-                    body["depot_country"] = inp.depot_country
                 if file_ref and file_ref.download_url:
                     data = await _download_bytes(deps, file_ref.download_url, max_bytes=MAX_IMPORT_BYTES)
                     body["content_base64"] = base64.b64encode(data).decode("ascii")
