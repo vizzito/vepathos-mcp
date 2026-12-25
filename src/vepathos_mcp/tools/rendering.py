@@ -8,7 +8,8 @@ from typing import Any
 from mcp_types import CallToolResult, TextContent
 from pydantic import BaseModel
 
-from vepathos_mcp.errors.codes import OPENAI_HOST_CODES, OPENAI_HOSTS, DomainError
+from vepathos_mcp.errors.codes import DomainError
+from vepathos_mcp.errors.mapping import OPENAI_HOSTS, for_openai_host
 
 
 def _compact(data: Any) -> str:
@@ -30,20 +31,19 @@ def error_result(error: DomainError) -> CallToolResult:
 
 
 def for_client(result: CallToolResult, client_label: str) -> CallToolResult:
-    """The result as this client gets it: OpenAI's hosts receive a neutral code for a plan limit."""
+    """The result as this client gets it: OpenAI's hosts receive neutral plan and quota errors."""
 
     data = result.structured_content
     if not result.is_error or client_label not in OPENAI_HOSTS or not isinstance(data, dict):
         return result
     error = data.get("error")
-    code = OPENAI_HOST_CODES.get(str(error.get("code"))) if isinstance(error, dict) else None
-    if not isinstance(error, dict) or code is None:
+    if not isinstance(error, dict):
         return result
-    renamed = {**data, "error": {**error, "code": code}}
+    adapted = {**data, "error": for_openai_host(error)}
     return result.model_copy(
         update={
-            "content": [TextContent(type="text", text=_compact(renamed))],
-            "structured_content": renamed,
+            "content": [TextContent(type="text", text=_compact(adapted))],
+            "structured_content": adapted,
         }
     )
 

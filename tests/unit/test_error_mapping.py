@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import pytest
+
 from vepathos_mcp.errors.codes import ErrorCode
-from vepathos_mcp.errors.mapping import PLANS_URL, from_core_error
+from vepathos_mcp.errors.mapping import PLANS_URL, for_openai_host, from_core_error
 
 
 def envelope(code: str, message: str = "", **details: object) -> dict[str, object]:
@@ -279,3 +281,63 @@ def test_plain_5xx_never_repeats_a_body_that_is_not_ours() -> None:
     err = from_core_error(502, "<html><body>nginx</body></html>")
     assert err.code is ErrorCode.BACKEND_UNAVAILABLE
     assert err.message == "Vepathos is temporarily unavailable."
+
+
+@pytest.mark.parametrize(
+    "billing",
+    [
+        {"upgrade_url": "https://vepathos.com/billing?plan=starter"},
+        {"contact_url": "https://vepathos.com/contact"},
+    ],
+)
+def test_openai_hosts_get_what_still_works_without_plan_facts(billing: dict[str, str]) -> None:
+    error = from_core_error(
+        403,
+        {
+            "error": {
+                "code": "PLAN_UPGRADE_REQUIRED",
+                "message": "Upgrade.",
+                "details": {
+                    "reason": "FEATURE_NOT_AVAILABLE",
+                    "requested": {"features": ["weight_capacity"]},
+                    "required_capability": "weight_capacity",
+                    **billing,
+                },
+            }
+        },
+    ).to_payload()
+    adapted = for_openai_host(error)
+    assert adapted["code"] == "PLAN_LIMIT_REACHED"
+    assert adapted["message"] == (
+        "This account cannot use weight capacity constraints. Nothing was run and no stops were charged."
+    )
+    assert "can run without them" in adapted["suggestion"]
+    assert "only if the user asks" in adapted["suggestion"]
+    assert adapted["details"] == {"requested": {"features": ["weight_capacity"]}}
+    for hint in ("upgrade", "FEATURE_NOT_AVAILABLE", "vepathos.com", "Remove the constraints", "that plan"):
+        assert hint not in str(adapted)
+    # The original is untouched: logs, metrics and every other client read it.
+    assert error["code"] == "PLAN_UPGRADE_REQUIRED"
+    assert error["details"]["reason"] == "FEATURE_NOT_AVAILABLE"
+
+
+def test_openai_hosts_keep_quota_numbers_and_other_errors() -> None:
+    quota = from_core_error(
+        429,
+        {
+            "error": {
+                "code": "QUOTA_EXCEEDED",
+                "details": {
+                    "stops_remaining": 10,
+                    "requested": 64,
+                    "upgrade_url": "https://vepathos.com/billing",
+                },
+            }
+        },
+    ).to_payload()
+    adapted = for_openai_host(quota)
+    assert adapted["code"] == "QUOTA_EXCEEDED"
+    assert adapted["details"] == {"stops_remaining": 10, "requested": 64}
+    assert "vepathos.com" not in str(adapted)
+    other = from_core_error(400, {"error": {"code": "INVALID_INPUT", "message": "Bad field."}}).to_payload()
+    assert for_openai_host(other) == other

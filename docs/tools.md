@@ -522,7 +522,7 @@ Errors are tool results with `isError: true` and a structured `error` object:
 | `INVALID_INPUT` | A field is missing, malformed or unknown (`details.issues`). | no |
 | `NO_STOPS` / `NO_VEHICLES` | Empty stop or vehicle list. | no |
 | `INVALID_COORDINATES` | Coordinates out of range or too far from the depot. | no |
-| `PLAN_UPGRADE_REQUIRED` | The plan cannot run this request (stops per request, feature, fleet size, stops per route). The answer says which limit applies, with `plans_url` (a page describing the plans, never a purchase link) when paid self-serve is on, or `contact_url` while only Free is offered. ChatGPT and Codex receive this one as `PLAN_LIMIT_REACHED`: they show the code to the user, and OpenAI's guideline 5.1 forbids promoting an upgrade. Logs and metrics keep `PLAN_UPGRADE_REQUIRED`. | no |
+| `PLAN_UPGRADE_REQUIRED` | The plan cannot run this request (stops per request, feature, fleet size, stops per route). The answer says which limit applies, with `plans_url` (a page describing the plans, never a purchase link) when paid self-serve is on, or `contact_url` while only Free is offered. ChatGPT and Codex receive this one as `PLAN_LIMIT_REACHED`, with what still can run and without `reason`, `required_capability`, `plans_url` or `contact_url` (also dropped from `QUOTA_EXCEEDED` and `AUTOMATION_NOT_INCLUDED`): they show those to the user, and OpenAI's guideline 5.1 forbids promoting an upgrade. Logs and metrics keep `PLAN_UPGRADE_REQUIRED`. | no |
 | `QUOTA_EXCEEDED` | Not enough stops left in the current billing period. | no |
 | `CONCURRENT_OPTIMIZATION_LIMIT` | Too many optimizations running; wait for `active_optimization_ids`. | yes |
 | `IDEMPOTENCY_CONFLICT` | `idempotency_key` reused with different arguments. | no |

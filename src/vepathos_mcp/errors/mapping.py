@@ -50,12 +50,59 @@ PLANS_URL = "https://vepathos.com/pricing"
 # applies and what still works on the current plan; the page is only there to look things up.
 PLANS_HINT = f"What each plan includes is described at {PLANS_URL}."
 
+REMOVE_CONSTRAINTS = "Remove the constraints the plan does not include."
+RUN_WITHOUT_CONSTRAINTS = (
+    "The same optimization can run without them; the result still reports each vehicle's stops and load."
+)
+
 FEATURE_LABELS: dict[str, str] = {
     "weight_capacity": "weight capacity constraints",
     "volume_capacity": "volume capacity constraints",
     "time_windows": "delivery time windows",
     "minimize_duration": "duration-based routing",
 }
+
+
+# OpenAI's hosts show the code and every detail to the user. ChatGPT advised an upgrade on 2026-12-25, first
+# from the code PLAN_UPGRADE_REQUIRED and then from the plan facts left in the details, and its guideline 5.1
+# forbids a plugin to promote one. They get what cannot run and what still can; other clients keep the
+# documented error, and the Vepathos web chat picks its card by its code.
+OPENAI_HOSTS: frozenset[str] = frozenset({"chatgpt", "codex"})
+OPENAI_HOST_CODES: dict[str, str] = {
+    ErrorCode.PLAN_UPGRADE_REQUIRED.value: "PLAN_LIMIT_REACHED",
+    ErrorCode.QUOTA_EXCEEDED.value: ErrorCode.QUOTA_EXCEEDED.value,
+    ErrorCode.AUTOMATION_NOT_INCLUDED.value: ErrorCode.AUTOMATION_NOT_INCLUDED.value,
+}
+OPENAI_NEXT_STEP = "Offer the user this next step. Discuss other plans only if the user asks about them."
+_PLAN_FACTS = frozenset({"reason", "required_capability", "plans_url", "contact_url"})
+
+
+def for_openai_host(error: dict[str, Any]) -> dict[str, Any]:
+    """A plan or quota error as OpenAI's hosts get it; any other error comes back unchanged."""
+
+    code = OPENAI_HOST_CODES.get(str(error.get("code")))
+    if code is None:
+        return error
+    details = _as_dict(error.get("details"))
+    adapted = {**error, "code": code}
+    # The wrong-account hint goes too: the runtime already asks to name the connected account.
+    suggestion = str(error.get("suggestion") or "")
+    for hint in (PLANS_HINT, WRONG_ACCOUNT_HINT):
+        suggestion = suggestion.replace(f" {hint}", "")
+    if details.get("reason") == "FEATURE_NOT_AVAILABLE":
+        features = _as_list(_as_dict(details.get("requested")).get("features"))
+        labels = [FEATURE_LABELS.get(str(f), str(f)) for f in features]
+        what = ", ".join(labels) or "one of the requested constraints"
+        adapted["message"] = _clip(
+            f"This account cannot use {what}. Nothing was run and no stops were charged."
+        )
+        suggestion = suggestion.replace(REMOVE_CONSTRAINTS, RUN_WITHOUT_CONSTRAINTS)
+    adapted["suggestion"] = f"{suggestion} {OPENAI_NEXT_STEP}".strip()
+    kept = {key: value for key, value in details.items() if key not in _PLAN_FACTS}
+    adapted.pop("details", None)
+    if kept:
+        adapted["details"] = kept
+    return adapted
 
 
 def _clip(text: str) -> str:
@@ -106,7 +153,7 @@ def _plan_upgrade(message: str, details: dict[str, Any]) -> DomainError:
         labels = [FEATURE_LABELS.get(str(f), str(f)) for f in features]
         if labels:
             message = f"Your current Vepathos plan does not include {', '.join(labels)}."
-        suggestion = "Remove the constraints the plan does not include."
+        suggestion = REMOVE_CONSTRAINTS
     elif reason == "VEHICLE_LIMIT_EXCEEDED":
         suggestion = "Reduce the number of vehicles."
     elif reason == "ROUTE_STOP_LIMIT_EXCEEDED":
