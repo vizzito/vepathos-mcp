@@ -37,7 +37,7 @@ invent coordinates.
 
 ## Status
 
-Production runs **0.12.8** at `https://mcp.vepathos.com/mcp` and publishes all **15 tools**: the
+Production runs **0.12.9** at `https://mcp.vepathos.com/mcp` and publishes all **15 tools**: the
 import tools, the shareable map and `manage_catalog` are switched on there, so the "Available"
 column above describes what the code gates, not what this deployment withholds.
 

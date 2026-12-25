@@ -65,6 +65,12 @@ PLAN_CODES: frozenset[ErrorCode] = frozenset(
     }
 )
 
+# OpenAI's hosts show the code to the user, and ChatGPT read PLAN_UPGRADE_REQUIRED as advice to upgrade,
+# which its guideline 5.1 forbids a plugin to promote (seen on 2026-12-25 with a neutral message).
+# Every other client keeps the documented code: the Vepathos web chat picks its card by it.
+OPENAI_HOSTS: frozenset[str] = frozenset({"chatgpt", "codex"})
+OPENAI_HOST_CODES: dict[str, str] = {ErrorCode.PLAN_UPGRADE_REQUIRED.value: "PLAN_LIMIT_REACHED"}
+
 
 class DomainError(Exception):
     """An error the agent can act on."""

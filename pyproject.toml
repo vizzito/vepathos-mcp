@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "vepathos-mcp"
-version = "0.12.8"
+version = "0.12.9"
 description = "Vepathos MCP — large-scale delivery and fleet route optimization for AI agents."
 readme = "README.md"
 license = "Apache-2.0"

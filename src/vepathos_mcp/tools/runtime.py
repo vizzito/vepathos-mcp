@@ -26,7 +26,7 @@ from vepathos_mcp.rate_limit import RateLimiter
 from vepathos_mcp.telemetry import metrics
 from vepathos_mcp.telemetry.client_detect import detect_client
 from vepathos_mcp.telemetry.logging import log_event
-from vepathos_mcp.tools.rendering import error_result, estimate_tokens, result_text
+from vepathos_mcp.tools.rendering import error_result, estimate_tokens, for_client, result_text
 
 
 class AccountLabelCache:
@@ -259,4 +259,5 @@ async def instrumented(
         request_bytes=request_bytes,
         response_tokens=estimate_tokens(text),
     )
-    return result
+    # Last, so logs and metrics keep one code for every client.
+    return for_client(result, client_label)

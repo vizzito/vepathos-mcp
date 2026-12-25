@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 
 import pytest
 from devtools.fake_core.app import FakeCoreState, FakePlan
 from mcp.client import Client
+from mcp_types import Implementation
 
 from tests.conftest import FakeClock, make_settings, sample_arguments, tool_arguments
 from vepathos_mcp.clients.vepathos_api import VepathosApiClient
 from vepathos_mcp.server import build_server
+from vepathos_mcp.tools import runtime
 
 
 @pytest.fixture
@@ -20,13 +23,14 @@ async def mcp_client(
 ) -> AsyncIterator[Callable[..., Any]]:
     clients: list[VepathosApiClient] = []
 
-    async def connect(**settings_overrides: Any) -> Client:
+    async def connect(client_name: str | None = None, **settings_overrides: Any) -> Client:
         # stdio transport: the credential comes from the environment (no HTTP auth in-process).
         settings = make_settings(MCP_TRANSPORT="stdio", **settings_overrides)
         core = core_client_factory()
         clients.append(core)
         server = build_server(settings, core, sleep=clock.sleep, clock=clock)
-        return Client(server)
+        info = Implementation(name=client_name, version="1.0.0") if client_name else None
+        return Client(server, client_info=info)
 
     yield connect
     for core in clients:
@@ -152,6 +156,44 @@ async def test_plan_upgrade_required_is_structured(
     assert error["details"]["plans_url"] == "https://vepathos.com/pricing"
     assert "upgrade_url" not in error["details"]
     assert error["retryable"] is False
+
+
+@pytest.mark.parametrize(
+    ("client_name", "expected"),
+    [
+        ("ChatGPT", "PLAN_LIMIT_REACHED"),
+        ("codex-mcp-client", "PLAN_LIMIT_REACHED"),
+        ("claude-ai", "PLAN_UPGRADE_REQUIRED"),
+        ("vepathos-ai-dashboard", "PLAN_UPGRADE_REQUIRED"),
+    ],
+)
+async def test_openai_hosts_get_a_neutral_plan_code(
+    mcp_client: Callable[..., Any],
+    core_state: FakeCoreState,
+    monkeypatch: pytest.MonkeyPatch,
+    client_name: str,
+    expected: str,
+) -> None:
+    # ChatGPT shows the code and turned PLAN_UPGRADE_REQUIRED into "Upgrade your Vepathos subscription"
+    # (2026-12-25), which its guideline 5.1 forbids. The web chat picks its card by the documented code.
+    logged: list[dict[str, Any]] = []
+    monkeypatch.setattr(runtime, "log_event", lambda event, *_a, **kw: logged.append({"event": event, **kw}))
+    core_state.trial_used.add(
+        "acct_" + __import__("hashlib").sha256(("vpt_" + "a" * 24).encode()).hexdigest()[:12]
+    )
+    async with await mcp_client(client_name=client_name) as client:
+        result = await client.call_tool("optimize_routes", tool_arguments(sample_arguments(stops=400)))
+    assert result.is_error and isinstance(result.structured_content, dict)
+    error = result.structured_content["error"]
+    assert error["code"] == expected
+    assert error["message"].startswith("Your current Vepathos plan allows up to 150 stops")
+    # The text copy and the structured one must agree: hosts read either.
+    assert json.loads(result.content[0].text) == result.structured_content
+    if expected == "PLAN_LIMIT_REACHED":
+        assert "upgrade" not in result.content[0].text.lower()
+    # Logs and metrics keep one code for every client.
+    calls = [entry for entry in logged if entry["event"] == "tool_call"]
+    assert [entry["error_code"] for entry in calls] == ["PLAN_UPGRADE_REQUIRED"]
 
 
 async def test_trial_applied_is_reported(mcp_client: Callable[..., Any]) -> None:

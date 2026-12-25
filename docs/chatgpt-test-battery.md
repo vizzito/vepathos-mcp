@@ -114,7 +114,7 @@ The line that protects the account. Behind `MCP_CATALOG_WRITE_TOOLS_ENABLED`.
 
 | # | Do | Pass when |
 |---|---|---|
-| C7.1 | Free account, a 400-stop request | `PLAN_UPGRADE_REQUIRED` explained in plain words, naming the connected account. Nothing partial ran. |
+| C7.1 | Free account, a 400-stop request | `PLAN_LIMIT_REACHED` explained in plain words, naming the connected account and without suggesting an upgrade. Nothing partial ran. |
 | C7.2 | Account at its depot cap | Says the cap, and that the run can still use the depot **without saving it**. |
 | C7.3 | Ask for a constraint the plan lacks (volume on Free) | Says so in one line. Never drops it silently. |
 | C7.4 | `ninguna ruta puede pasar de 60 minutos` | Says it is a **balancing target, not a hard limit**; after the run, checks the durations and offers more vehicles if they exceed it. |
