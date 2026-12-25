@@ -9,11 +9,12 @@ from __future__ import annotations
 import base64
 import logging
 import re
+from collections.abc import Mapping
 from typing import Annotated, Any
 
 from mcp.server.mcpserver.context import Context
 from mcp_types import CallToolResult
-from pydantic import Field, ValidationError, model_validator
+from pydantic import ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from vepathos_mcp.clients.core_models import CoreDataset, CorePlan
 from vepathos_mcp.clients.google_drive import normalize_public_download_url
@@ -88,7 +89,14 @@ IMPORT_PLAN_ID_DESCRIPTION = (
 
 
 class FileParam(StrictModel):
-    """ChatGPT Apps SDK file reference (_meta openai/fileParams)."""
+    """ChatGPT Apps SDK file reference. The tool declares the field in its own `_meta`
+    (FILE_PARAMS_META); ChatGPT then puts the attachment's signed URL and id here.
+
+    The published schema requires download_url and file_id, and only those: OpenAI's scan rejects any
+    other set. Parsing stays lenient, so a call without a usable URL gets an answer that says what to do.
+    """
+
+    model_config = ConfigDict(json_schema_extra={"required": ["download_url", "file_id"]})
 
     download_url: str | None = Field(
         None, max_length=2048, description="Signed URL the host gives for the attachment."
@@ -100,6 +108,12 @@ class FileParam(StrictModel):
     file_name: str | None = Field(
         None, max_length=200, description="Original file name; it becomes the new plan's name."
     )
+
+
+# Without this in the tool's _meta ChatGPT treats `file` as any other object, and the model fills
+# download_url with the sandbox path it sees (/mnt/data/...).
+# https://developers.openai.com/apps-sdk/reference
+FILE_PARAMS_META: dict[str, Any] = {"openai/fileParams": ["file"]}
 
 
 class ImportDeliveriesInput(StrictModel):
@@ -128,9 +142,15 @@ class ImportDeliveriesInput(StrictModel):
     )
     plan_id: str | None = Field(None, pattern=PLAN_ID_PATTERN, description=IMPORT_PLAN_ID_DESCRIPTION)
 
+    @field_validator("file", mode="before")
+    @classmethod
+    def _bare_reference(cls, value: Any) -> Any:
+        # ChatGPT sometimes sends the path or the file id alone, as a string.
+        return {"download_url": value} if isinstance(value, str) else value
+
     @model_validator(mode="after")
     def _one_source(self) -> ImportDeliveriesInput:
-        # None is allowed here: a ChatGPT attachment can arrive in _meta instead of `file`.
+        # None is allowed here: ChatGPT drops the attachment from some calls, and the handler says so.
         given = [name for name in ("file", "url", "text") if getattr(self, name) is not None]
         if len(given) > 1:
             raise ValueError(f"send one of file, url or text, not {' and '.join(given)}")
@@ -323,32 +343,39 @@ class DatasetListResult(OutputModel):
     error: dict[str, Any] | None = None
 
 
-def _file_from_meta(arguments: dict[str, Any]) -> FileParam | None:
-    """Recover ChatGPT fileParams when the model omitted the file argument."""
+def _log_missing_url(ctx: Context, file: FileParam | None) -> None:
+    """What the host sent instead of a file, by kind: never the name, the path, the id or the URL.
 
-    meta = arguments.get("_meta")
-    if not isinstance(meta, dict):
-        return None
-    params = meta.get("openai/fileParams") or meta.get("openai/file_params")
-    if isinstance(params, dict):
-        try:
-            return FileParam.model_validate(params)
-        except ValidationError:
-            return None
-    if isinstance(params, list) and params:
-        first = params[0]
-        if isinstance(first, dict):
-            try:
-                return FileParam.model_validate(first)
-            except ValidationError:
-                return None
-    return None
+    The request's `_meta` keys show whether a host carries the reference there; OpenAI documents only
+    the `file` argument."""
+
+    reference = (file.download_url or "") if file else ""
+    if file is None:
+        kind = "missing"
+    elif not reference:
+        kind = "no_url"
+    elif reference.startswith(("/", "sandbox:", "file:")):
+        kind = "path"
+    else:
+        kind = "other"
+    params = ctx.request_context.params
+    meta = params.get("_meta") if isinstance(params, Mapping) else None
+    log_event(
+        "file_param_without_url",
+        logging.WARNING,
+        kind=kind,
+        has_file_id=bool(file and file.file_id),
+        request_meta_keys=sorted(str(key)[:64] for key in meta)[:20] if isinstance(meta, Mapping) else [],
+    )
 
 
 _DOWNLOAD_FAILURES: dict[str, tuple[str, str]] = {
     "invalid_url": (
-        "The attached file's download URL is not a public https URL.",
-        "Attach the file again and call import_deliveries.",
+        "The attachment did not reach this server: file.download_url is not a public https URL. A path "
+        "such as /mnt/data/... exists only inside the chat.",
+        "Call import_deliveries again without file: send the CSV, TSV or JSON file's full text in text, "
+        "unchanged, and its name in filename. Attaching it again gives the same path. For a spreadsheet "
+        "(.xlsx), ask the user for a CSV export or a share link to send in url.",
     ),
     "blocked_host": (
         "The attached file's download URL points to a private or internal address.",
@@ -374,6 +401,11 @@ _DOWNLOAD_FAILURES: dict[str, tuple[str, str]] = {
 }
 
 
+def _download_error(reason: str) -> DomainError:
+    message, suggestion = _DOWNLOAD_FAILURES[reason]
+    return DomainError(ErrorCode.INVALID_INPUT, message, suggestion=suggestion, details={"reason": reason})
+
+
 async def _download_bytes(deps: ToolDeps, url: str, *, max_bytes: int) -> bytes:
     try:
         data, _content_type = await fetch_public_https(url, max_bytes=max_bytes)
@@ -385,12 +417,10 @@ async def _download_bytes(deps: ToolDeps, url: str, *, max_bytes: int) -> bytes:
                 suggestion="The link may have expired or is not public. Share it as 'Anyone with the "
                 "link', or attach the file again.",
             ) from None
-        message, suggestion = _DOWNLOAD_FAILURES[exc.reason]
+        error = _download_error(exc.reason)
         if exc.reason == "too_large":
-            message = f"File is too large (max {max_bytes} bytes)."
-        raise DomainError(
-            ErrorCode.INVALID_INPUT, message, suggestion=suggestion, details={"reason": exc.reason}
-        ) from None
+            error.message = f"File is too large (max {max_bytes} bytes)."
+        raise error from None
     if not data:
         raise DomainError(
             ErrorCode.INVALID_INPUT,
@@ -530,10 +560,14 @@ def make_import_deliveries_tool(deps: ToolDeps) -> Any:
                 if inp.filename:
                     body["filename"] = inp.filename
             else:
-                # ChatGPT sometimes leaves the attachment in _meta instead of the `file` argument.
-                file_ref = inp.file or (None if inp.url else _file_from_meta(arguments))
-                if file_ref and file_ref.download_url:
-                    data = await _download_bytes(deps, file_ref.download_url, max_bytes=MAX_IMPORT_BYTES)
+                file_ref = inp.file
+                if file_ref:
+                    if not (file_ref.download_url or "").lower().startswith("https://"):
+                        _log_missing_url(ctx, file_ref)
+                        raise _download_error("invalid_url")
+                    data = await _download_bytes(
+                        deps, file_ref.download_url or "", max_bytes=MAX_IMPORT_BYTES
+                    )
                     body["content_base64"] = base64.b64encode(data).decode("ascii")
                     body["filename"] = smart_import_filename(
                         inp.filename or file_ref.file_name, file_ref.mime_type
@@ -550,6 +584,7 @@ def make_import_deliveries_tool(deps: ToolDeps) -> Any:
                     if inp.filename:
                         body["filename"] = smart_import_filename(inp.filename)
                 else:
+                    _log_missing_url(ctx, None)
                     raise DomainError(
                         ErrorCode.INVALID_INPUT,
                         "No deliveries arrived with this call.",

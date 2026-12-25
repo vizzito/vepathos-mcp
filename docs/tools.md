@@ -109,7 +109,8 @@ absent), so a new chat can repeat or vary the last run after confirming it. Neve
 ## `import_deliveries`
 
 One tool, three sources, exactly one per call, so every host has one: `file` for hosts that hand
-attachments to tools (ChatGPT `fileParams`; recovered from `_meta` when the model leaves it out); `url`
+attachments to tools (declared in the tool's `_meta` as `openai/fileParams`, so ChatGPT fills in the signed
+URL; a sandbox path such as `/mnt/data/...` answers `INVALID_INPUT` asking for the file's text); `url`
 for the rest (Claude, Gemini, Cursor, a console): a public https link, or a Google Drive or Sheets
 share link as the user copied it; and `text` for rows the user pasted or the text of a CSV or JSON file
 (a few hundred rows). Street addresses go this way too: Smart Import geocodes them, so a list of

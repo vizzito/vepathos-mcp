@@ -76,6 +76,58 @@ async def test_import_file_refuses_an_attachment_url_inside_the_network(
     assert payload["error"]["details"]["reason"] in {"blocked_host", "invalid_url"}
 
 
+async def test_import_file_is_declared_as_a_chatgpt_file_param(mcp_client: Callable[..., Any]) -> None:
+    # Without this _meta ChatGPT treats `file` as any other object and the model fills download_url
+    # itself, with the sandbox path it sees (/mnt/data/...): 2 of 2 attachments failed on 2026-12-24.
+    # OpenAI's scan also rejects a file object that does not require exactly these two fields.
+    async with await mcp_client() as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+    tool = tools["import_deliveries"]
+    assert (tool.meta or {}).get("openai/fileParams") == ["file"]
+    file = tool.input_schema["properties"]["file"]
+    assert file["type"] == "object"
+    assert set(file["properties"]) == {"download_url", "file_id", "mime_type", "file_name"}
+    assert sorted(file["required"]) == ["download_url", "file_id"]
+    # url and text are the other two sources, so the file itself stays optional.
+    assert "file" not in tool.input_schema.get("required", [])
+    assert all("openai/fileParams" not in (t.meta or {}) for name, t in tools.items() if name != tool.name)
+
+
+@pytest.mark.parametrize(
+    "file",
+    [
+        {"download_url": "/mnt/data/brooklyn-deliveries.csv", "file_name": "brooklyn-deliveries.csv"},
+        {"download_url": "sandbox:/mnt/data/brooklyn-deliveries.csv", "file_id": "file_abc123"},
+        {"file_id": "file_abc123"},
+        "/mnt/data/brooklyn-deliveries.csv",
+        "file_abc123",
+    ],
+    ids=["path", "sandbox-path", "id-only", "bare-path", "bare-id"],
+)
+async def test_an_attachment_without_a_real_url_says_to_send_its_text(
+    mcp_client: Callable[..., Any], monkeypatch: pytest.MonkeyPatch, file: Any
+) -> None:
+    # Attaching the file again ends in the same path; its text is what works.
+    logged: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        import_tools, "log_event", lambda event, *_a, **kw: logged.append({"event": event, **kw})
+    )
+    async with await mcp_client() as client:
+        result = await client.call_tool(
+            "import_deliveries", {"file": file}, meta={"openai/subject": "v1/secret-subject"}
+        )
+    assert result.is_error and isinstance(result.structured_content, dict)
+    error = result.structured_content["error"]
+    assert error["code"] == "INVALID_INPUT"
+    assert error["details"]["reason"] == "invalid_url"
+    assert "in text" in error["suggestion"] and "filename" in error["suggestion"]
+    assert "attach the file again" not in error["suggestion"].lower()
+    # The log says what kind of reference came, never the file's name, path or id.
+    assert [entry["event"] for entry in logged] == ["file_param_without_url"]
+    assert "openai/subject" in logged[0]["request_meta_keys"]
+    assert not any(value in str(logged) for value in ("brooklyn", "abc123", "secret-subject"))
+
+
 @pytest.mark.parametrize(
     ("failure", "message_part"),
     [

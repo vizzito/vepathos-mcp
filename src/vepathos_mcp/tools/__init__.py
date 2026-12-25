@@ -41,6 +41,7 @@ from vepathos_mcp.tools.geocode import (
     make_get_geocode_tool,
 )
 from vepathos_mcp.tools.import_tools import (
+    FILE_PARAMS_META,
     GET_IMPORT_TOOL,
     IMPORT_TOOL,
     LIST_DATASETS_TOOL,
@@ -86,6 +87,7 @@ def _tool(
     idempotent: bool = True,
     destructive: bool = False,
     open_world: bool = False,
+    meta: dict[str, Any] | None = None,
 ) -> Tool:
     tool = Tool.from_function(
         fn,
@@ -100,6 +102,7 @@ def _tool(
             open_world_hint=open_world,
         ),
         structured_output=True,
+        meta=meta,
     )
     if confirm_before_optimize is not None and name == OPTIMIZE_TOOL:
         tool.parameters = optimize_schema(confirm_before_optimize=confirm_before_optimize)
@@ -250,6 +253,7 @@ def _import_tools(deps: ToolDeps) -> list[Tool]:
             open_world=True,
             # Each call starts a new import (and a new plan): a client must not retry it on its own.
             idempotent=False,
+            meta=FILE_PARAMS_META,
         ),
         _tool(
             make_get_import_tool(deps),
