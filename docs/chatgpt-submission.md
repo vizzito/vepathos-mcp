@@ -52,7 +52,7 @@ que repetí al menos un caso en el celular.
 2. Caso 1: cuenta, flota y planes.
 3. Caso 2: direcciones, y la que no se encuentra.
 4. Caso 3: el costo en paradas, el "yes" y el resultado.
-5. "Give me a map link for that route": el enlace, su vencimiento a las 48 horas y el mapa abierto.
+5. "Create a public Vepathos map link for that route": el enlace, su vencimiento a las 48 horas y el mapa abierto.
 6. Caso 4: importar los pedidos pegados.
 7. Caso 5: guardar el vehículo, con confirmación.
 8. Un caso negativo: pedir que avise a los clientes por mensaje.

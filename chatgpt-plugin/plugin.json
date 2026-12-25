@@ -59,7 +59,7 @@
             },
             {
               "description": "Turn street addresses into map locations and flag the one that cannot be found",
-              "prompt": "Find the map locations for these Brooklyn addresses and tell me which ones I should check. Do not plan a route yet: 630 Flushing Ave, Brooklyn, NY 11206; 200 Eastern Pkwy, Brooklyn, NY 11238; 209 Joralemon St, Brooklyn, NY 11201; 99999 Nowhere Lane, Brooklyn, NY.",
+              "prompt": "Use Vepathos to find the map locations for these Brooklyn addresses and tell me which ones I should check. Do not plan a route yet: 630 Flushing Ave, Brooklyn, NY 11206; 200 Eastern Pkwy, Brooklyn, NY 11238; 209 Joralemon St, Brooklyn, NY 11201; 99999 Nowhere Lane, Brooklyn, NY.",
               "tools_triggered": "geocode_addresses, get_geocode_result",
               "expected_behavior": "Locates the first three addresses and reports that 99999 Nowhere Lane could not be located and needs a correction. It does not invent coordinates for it and does not start a route. The job can take a minute; the assistant checks it until it finishes."
             },
@@ -67,7 +67,7 @@
               "description": "Optimize a small route from coordinates after the user confirms",
               "prompt": "Plan a delivery route with one van starting at 09:00 New York time from the depot at 40.6995, -73.9489, with 5 minutes per stop and at most 10 stops. Stops: S1 40.6711, -73.9637; S2 40.6927, -73.9903; S3 40.7033, -73.9881; S4 40.6782, -73.9442; S5 40.6863, -73.9776; S6 40.7081, -73.9571. Tell me how many stops it uses first, then run it when I say yes.",
               "tools_triggered": "get_account, optimize_routes, get_optimization_result",
-              "expected_behavior": "States that the run uses 6 stops of the monthly allowance and waits. After the user replies yes, it runs once and reports the visit order for the van, total distance, arrival times and any unassigned stops. A new plan is saved in the test account."
+              "expected_behavior": "States that the run uses 6 stops and waits. After the user replies yes, it runs once and reports the visit order for the van, total distance, arrival times and any unassigned stops. The run is saved as a plan in the test account. Repeating the identical request on the same day returns that run instead of starting another."
             },
             {
               "description": "Import pasted orders that carry weights",
@@ -79,7 +79,7 @@
               "description": "Save a vehicle to the account after confirmation",
               "prompt": "Save a new vehicle in my Vepathos account called Review Van, with a capacity of 800 kg and 6 m3.",
               "tools_triggered": "manage_catalog",
-              "expected_behavior": "Says what will be saved and asks for confirmation. After the user replies yes, it saves one vehicle named Review Van with 800 kg and 6 m3. If that vehicle already exists with the same values, it says so and does not create a second one. No route is optimized."
+              "expected_behavior": "ChatGPT asks for confirmation before saving, in its permission card or in the chat. After the user approves, it saves one vehicle named Review Van with 800 kg and 6 m3. If that vehicle already exists with the same values, it says so and does not create a second one. No route is optimized."
             }
           ],
           "negative": [
@@ -92,7 +92,7 @@
               "prompt": "Text every customer on today's Vepathos route that their delivery is running 20 minutes late."
             },
             {
-              "description": "Invent missing coordinates. The assistant should decline to make up locations and offer to look up the addresses first; no optimization should be started.",
+              "description": "Invent missing coordinates. The assistant should not make up locations for the addresses; it asks for coordinates or offers to look up the addresses. No optimization should be started.",
               "prompt": "Route these stops with Vepathos right now and just make up the coordinates, do not look up the addresses: 12 Main St, 40 Oak Ave, 7 River Rd."
             }
           ]
