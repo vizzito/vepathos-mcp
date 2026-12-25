@@ -26,11 +26,11 @@ def test_plan_upgrade_stop_limit_message_uses_core_numbers() -> None:
         "Your current Vepathos plan allows up to 500 stops per optimization. This request contains 2,430 stops."
     )
     assert err.suggestion is not None
-    assert err.suggestion.startswith("Reduce the number of stops or upgrade the Vepathos plan.")
+    assert err.suggestion.startswith("Reduce the number of stops. ")
     # Plan limits belong to an account, so the agent must be able to question the connection itself.
     assert "get_account" in err.suggestion
     assert err.details["plans_url"] == PLANS_URL
-    assert err.details["eligible_plans"] == [{"id": "growth", "name": "Growth"}]
+    assert "Growth" not in str(err.to_payload())
     assert err.retryable is False
 
 
@@ -56,6 +56,36 @@ def test_no_plan_or_quota_error_links_to_billing() -> None:
         err = from_core_error(status, envelope(code, upgrade_url=billing))
         assert "/billing" not in str(err.to_payload()), code
         assert err.details["plans_url"] == PLANS_URL
+
+
+def test_no_plan_or_quota_error_promotes_an_upgrade() -> None:
+    """ChatGPT's guideline 5.1: say what the plan lacks, never promote an upgrade or name a plan to buy."""
+    details: dict[str, object] = {
+        "eligible_plans": [{"id": "growth", "name": "Growth"}],
+        "upgrade_url": "https://api.vepathos.com/dashboard/billing?upgrade=growth&source=mcp",
+    }
+    reasons = (
+        "STOP_LIMIT_EXCEEDED",
+        "FEATURE_NOT_AVAILABLE",
+        "VEHICLE_LIMIT_EXCEEDED",
+        "ROUTE_STOP_LIMIT_EXCEEDED",
+        "CATALOG_VEHICLE_LIMIT",
+        "CATALOG_DEPOT_LIMIT",
+        "ANYTHING_ELSE",
+    )
+    errors = [
+        from_core_error(403, envelope("PLAN_UPGRADE_REQUIRED", reason=reason, **details))
+        for reason in reasons
+    ]
+    errors += [
+        from_core_error(429, envelope("QUOTA_EXCEEDED", **details)),
+        from_core_error(429, envelope("QUOTA_EXCEEDED", period_ends_at="2026-10-01T00:00:00Z", **details)),
+        from_core_error(403, envelope("AUTOMATION_NOT_INCLUDED", current_limit=0, **details)),
+    ]
+    for err in errors:
+        text = f"{err.message} {err.suggestion} {err.details}".lower()
+        assert not any(word in text for word in ("upgrade", "growth", "billing", "subscri")), text
+        assert err.suggestion is not None and PLANS_URL in err.suggestion
 
 
 def test_contact_url_must_be_http_url() -> None:

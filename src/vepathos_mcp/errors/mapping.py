@@ -46,6 +46,10 @@ WRONG_ACCOUNT_HINT = (
 # that links to a purchase, so it never leaves this server.
 PLANS_URL = "https://vepathos.com/pricing"
 
+# The same guideline forbids promoting an upgrade or naming plans to buy. These errors say which limit
+# applies and what still works on the current plan; the page is only there to look things up.
+PLANS_HINT = f"What each plan includes is described at {PLANS_URL}."
+
 FEATURE_LABELS: dict[str, str] = {
     "weight_capacity": "weight capacity constraints",
     "volume_capacity": "volume capacity constraints",
@@ -96,30 +100,32 @@ def _plan_upgrade(message: str, details: dict[str, Any]) -> DomainError:
                 f"Your current Vepathos plan allows up to {_fmt(limit)} stops per optimization. "
                 f"This request contains {_fmt(asked)} stops."
             )
-        suggestion = "Reduce the number of stops or upgrade the Vepathos plan."
+        suggestion = "Reduce the number of stops."
     elif reason == "FEATURE_NOT_AVAILABLE":
         features = _as_list(requested.get("features"))
         labels = [FEATURE_LABELS.get(str(f), str(f)) for f in features]
         if labels:
             message = f"Your current Vepathos plan does not include {', '.join(labels)}."
-        suggestion = "Remove the unsupported constraints or upgrade the Vepathos plan."
+        suggestion = "Remove the constraints the plan does not include."
     elif reason == "VEHICLE_LIMIT_EXCEEDED":
-        suggestion = "Reduce the number of vehicles or upgrade the Vepathos plan."
+        suggestion = "Reduce the number of vehicles."
     elif reason == "ROUTE_STOP_LIMIT_EXCEEDED":
-        suggestion = "Lower max_stops per vehicle or upgrade the Vepathos plan."
+        suggestion = "Lower max_stops per vehicle."
     elif reason == "CATALOG_VEHICLE_LIMIT":
         suggestion = (
             "The plan's saved-vehicle limit is reached. Plan with this vehicle in vehicles[] without "
-            "saving it, remove one in the dashboard, or upgrade the Vepathos plan."
+            "saving it, or remove one in the dashboard."
         )
     elif reason == "CATALOG_DEPOT_LIMIT":
         suggestion = (
             "The plan's saved-depot limit is reached. Pass the depot coordinates to the optimize call "
-            "without saving it, remove one in the dashboard, or upgrade the Vepathos plan."
+            "without saving it, or remove one in the dashboard."
         )
     else:
-        suggestion = "Adjust the request or upgrade the Vepathos plan."
+        suggestion = "Adjust the request to what the plan includes."
 
+    if details.get("upgrade_url"):
+        suggestion += f" {PLANS_HINT}"
     suggestion += f" {WRONG_ACCOUNT_HINT}"
     trial_max = _int(trial.get("max_stops")) if trial.get("available") is True else None
     if trial_max is not None:
@@ -129,7 +135,7 @@ def _plan_upgrade(message: str, details: dict[str, Any]) -> DomainError:
         )
 
     kept: dict[str, Any] = {"reason": reason} if reason else {}
-    for key in ("requested", "current_limit", "required_capability", "eligible_plans"):
+    for key in ("requested", "current_limit", "required_capability"):
         if details.get(key) is not None:
             kept[key] = details[key]
     if details.get("upgrade_url"):
@@ -151,12 +157,10 @@ def _quota(message: str, details: dict[str, Any]) -> DomainError:
             f"This optimization needs {_fmt(asked)} stops but {_fmt(remaining)} remain in the current "
             "Vepathos billing period."
         )
-    suggestion = "Reduce the number of stops, wait for the quota to renew, or upgrade the Vepathos plan."
-    if isinstance(resets, str):
-        suggestion = (
-            "Reduce the number of stops, wait for the quota to renew "
-            f"({resets}), or upgrade the Vepathos plan."
-        )
+    renewal = f" ({resets})" if isinstance(resets, str) else ""
+    suggestion = f"Reduce the number of stops, or wait for the quota to renew{renewal}."
+    if details.get("upgrade_url"):
+        suggestion += f" {PLANS_HINT}"
     suggestion += f" {WRONG_ACCOUNT_HINT}"
     # A plan run that expected another try says why it is charged (charged_because).
     free_retry = _as_dict(details.get("free_retry"))
@@ -208,15 +212,15 @@ def from_core_error(status: int, body: Any, retry_after: int | None = None) -> D
                 message or "Your current Vepathos plan cannot run this optimization.", details
             )
         case "AUTOMATION_NOT_INCLUDED":
-            # Not a limit that resets: the account's plan has no automations at all, so the only honest
-            # advice is an upgrade — and the reminder that limits belong to the connected account.
+            # Not a limit that resets: the account's plan has no automations at all. Say so, and that
+            # limits belong to the connected account.
             current = _int(details.get("current_limit"))
             return DomainError(
                 ErrorCode.AUTOMATION_NOT_INCLUDED,
                 _clip(message or "This Vepathos plan does not include automations."),
                 suggestion=(
-                    "Tell the user their plan does not include automations, and that they can upgrade "
-                    f"in the Vepathos dashboard. {WRONG_ACCOUNT_HINT}"
+                    "Tell the user their plan does not include automations; a saved plan can still be "
+                    f"run on request with optimize_routes. {PLANS_HINT} {WRONG_ACCOUNT_HINT}"
                 ),
                 details={"current_limit": current} if current is not None else None,
             )

@@ -506,12 +506,11 @@ Errors are tool results with `isError: true` and a structured `error` object:
     "code": "PLAN_UPGRADE_REQUIRED",
     "message": "Your current Vepathos plan allows up to 150 stops per optimization. This request contains 2,800 stops.",
     "retryable": false,
-    "suggestion": "Reduce the number of stops or upgrade the Vepathos plan.",
+    "suggestion": "Reduce the number of stops. What each plan includes is described at https://vepathos.com/pricing. …",
     "details": {
       "reason": "STOP_LIMIT_EXCEEDED",
       "requested": { "stops": 2800 },
       "current_limit": { "stops_per_request": 150 },
-      "eligible_plans": [ { "id": "growth", "name": "Growth" } ],
       "plans_url": "https://vepathos.com/pricing"
     }
   }
@@ -523,7 +522,7 @@ Errors are tool results with `isError: true` and a structured `error` object:
 | `INVALID_INPUT` | A field is missing, malformed or unknown (`details.issues`). | no |
 | `NO_STOPS` / `NO_VEHICLES` | Empty stop or vehicle list. | no |
 | `INVALID_COORDINATES` | Coordinates out of range or too far from the depot. | no |
-| `PLAN_UPGRADE_REQUIRED` | The plan cannot run this request (stops per request, feature, fleet size, stops per route). Eligible plans come from Vepathos, plus `plans_url` (a page describing the plans, never a purchase link) when paid self-serve is on, or `contact_url` while only Free is offered. | no |
+| `PLAN_UPGRADE_REQUIRED` | The plan cannot run this request (stops per request, feature, fleet size, stops per route). The answer says which limit applies, with `plans_url` (a page describing the plans, never a purchase link) when paid self-serve is on, or `contact_url` while only Free is offered. | no |
 | `QUOTA_EXCEEDED` | Not enough stops left in the current billing period. | no |
 | `CONCURRENT_OPTIMIZATION_LIMIT` | Too many optimizations running; wait for `active_optimization_ids`. | yes |
 | `IDEMPOTENCY_CONFLICT` | `idempotency_key` reused with different arguments. | no |

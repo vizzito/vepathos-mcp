@@ -24,8 +24,9 @@ optimization without consuming the monthly quota. Afterwards the normal plan lim
 
 ### Upgrading
 
-When a request exceeds the plan, the tool returns `PLAN_UPGRADE_REQUIRED` with `eligible_plans`
-and either `plans_url` or `contact_url`.
+When a request exceeds the plan, the tool returns `PLAN_UPGRADE_REQUIRED` with the limit that
+applies and either `plans_url` or `contact_url`. It never promotes an upgrade or names a plan to buy:
+ChatGPT's guideline 5.1 rejects both.
 
 While paid self-serve is off (`NEXT_PUBLIC_PAID_PLANS_ENABLED` is not `true`), Vepathos only
 offers the Free plan on this channel. The assistant receives a `contact_url`, not a Stripe

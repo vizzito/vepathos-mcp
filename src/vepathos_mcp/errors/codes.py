@@ -16,7 +16,7 @@ class ErrorCode(StrEnum):
     NO_VEHICLES = "NO_VEHICLES"
     INVALID_COORDINATES = "INVALID_COORDINATES"
     PLAN_UPGRADE_REQUIRED = "PLAN_UPGRADE_REQUIRED"
-    # The account's plan has no automations at all: nothing to retry, the answer is an upgrade.
+    # The account's plan has no automations at all: nothing to retry.
     AUTOMATION_NOT_INCLUDED = "AUTOMATION_NOT_INCLUDED"
     QUOTA_EXCEEDED = "QUOTA_EXCEEDED"
     CONCURRENT_OPTIMIZATION_LIMIT = "CONCURRENT_OPTIMIZATION_LIMIT"
